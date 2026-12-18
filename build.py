@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parent
 PACKAGE = ROOT / "comfy_studio"
@@ -90,6 +91,14 @@ def main():
         dest.parent.mkdir(exist_ok=True)
         shutil.copyfile(archive, dest)
         print("Built", dest)
+        companion = dest.with_name(
+            dest.name.replace("comfy_studio-", "comfy_blender_bridge-")
+        )
+        with ZipFile(companion, "w", compression=ZIP_DEFLATED) as z:
+            for filename in ("__init__.py", "exchange.py", "web/bridge.js"):
+                path = ROOT / "comfy_blender_bridge" / filename
+                z.write(path, path.relative_to(ROOT))
+        print("Built", companion)
 
 
 if __name__ == "__main__":

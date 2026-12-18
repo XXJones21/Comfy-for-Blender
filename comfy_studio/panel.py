@@ -57,7 +57,7 @@ def home(panel, context):
         button(col, "open", *STARTERS[key], key)
     panel.separator()
     panel.operator("comfy_studio.open", icon="FILE_FOLDER")
-    button(panel, "graph", "Open ComfyUI • localhost:8188", "URL")
+    button(panel, "graph", "Open Local ComfyUI", "URL")
 
 
 def draw_field(panel, item, context):
@@ -95,6 +95,8 @@ def run(panel, context, s, rt):
         lines(panel, context, "Choose a workflow on Home or load a Router model.")
         return
     panel.label(text=rt.title, icon="NODETREE")
+    if rt.canvas:
+        panel.label(text="Edited in ComfyUI", icon="FILE_TICK")
     tatami = rt.template in (TEXT, IMAGE)
     if tatami:
         row = panel.row(align=True)
@@ -158,7 +160,14 @@ def run(panel, context, s, rt):
     row.scale_y = 1.45
     button(row, "run", "Make Material" if tatami and s.maps else "Run", "PLAY")
     if rt.template != "router":
-        panel.operator("comfy_studio.export", icon="EXPORT")
+        button(panel, "edit", "Open in ComfyUI", "NODETREE")
+        if rt.canvas:
+            panel.operator(
+                "comfy_studio.export", text="Save Editable Workflow", icon="FILE_TICK"
+            ).bundle = True
+        panel.operator(
+            "comfy_studio.export", text="Save API Graph", icon="EXPORT"
+        ).bundle = False
 
 
 def assets(panel, context, s):
@@ -234,7 +243,9 @@ class STUDIO_PT_main(bpy.types.Panel):
             else:
                 lines(notice, context, s.status)
         if rt.busy and s.backend != "router":
-            button(panel, "cancel", "Cancel Job", "CANCEL")
+            button(
+                panel, "cancel", "Disconnect Editor" if rt.edit else "Cancel", "CANCEL"
+            )
         if rt.pending:
             req, reason = rt.pending
             box = panel.box()

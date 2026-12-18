@@ -3,6 +3,7 @@
 import copy
 import json
 import threading
+import time
 from functools import lru_cache
 from pathlib import Path
 from uuid import uuid4
@@ -18,7 +19,7 @@ from bpy.props import (
 )
 from comfy_sdk.integrations import BoundWorkflow, Session
 
-from . import assets, engine
+from . import assets, engine, link
 from .recipes import IMAGE, MAPS, MODELS, STARTERS, TEXT, WORKFLOWS, recipe
 
 
@@ -107,6 +108,8 @@ class STUDIO_PG_state(bpy.types.PropertyGroup):
 
 class Runtime:
     bridge = None
+    edit = None
+    canvas = None
     bound = None
     template = ""
     title = ""
@@ -162,6 +165,7 @@ def load(bound, template, title):
     s = state()
     s.fields.clear()
     runtime.bound = None
+    runtime.canvas = None
     if not bound.interface.outputs:
         raise ValueError("No named outputs. Export ComfyUI API JSON with a Save node.")
     for spec in bound.interface.inputs:
@@ -222,13 +226,18 @@ def connection():
     )
 
 
-def field_values():
+def field_values(editing=False):
     result = {}
     for item in state().fields:
         if not item.enabled:
             continue
         value = getattr(item, item.prop)
         if item.kind == "File":
+            if editing and not value:
+                result[item.name] = Path(
+                    str(runtime.bound.get(item.name) or "image.png").replace("\\", "/")
+                ).name
+                continue
             if not value or not Path(bpy.path.abspath(value)).is_file():
                 raise ValueError(
                     item.label
@@ -241,7 +250,7 @@ def field_values():
     return result
 
 
-def prepare():
+def prepare(editing=False):
     s = state()
     template = runtime.template
     if runtime.bound is None or (template == "router") != (s.backend == "router"):
@@ -250,7 +259,7 @@ def prepare():
         raise ValueError("Restart Blender to load the new Comfy SDK.")
     if template == "router" and s.router != runtime.title:
         raise ValueError("Click Load Model Inputs for the selected Router model.")
-    vals = field_values()
+    vals = field_values(editing)
     tatami = template in (TEXT, IMAGE)
     settings = dict(
         template=template, title=runtime.title, values=vals, repeat=s.repeat
@@ -265,11 +274,20 @@ def prepare():
             vals.get("prompt", ""),
             vals.get("seed", -1),
         )
+        if editing and template == TEXT:
+            # Recipe node IDs vary by model. Return the actual expanded prompt and seeds.
+            model = MODELS[s.model]
+            source = model[s.size if model["big"] else "2k"]
+            data = link.expose_source(data, source)
         bound = BoundWorkflow.from_json(data)
         if template == IMAGE:
             bound.set("image", vals["image"])
         else:
             vals["seed"] = seed
+            if editing:
+                for spec in bound.interface.inputs:
+                    if spec.type == "Seed":
+                        bound.set(spec.name, seed)
         settings.update(
             model=s.model, size=s.size, maps=sorted(s.maps), seamless=s.seamless
         )
@@ -283,7 +301,7 @@ def prepare():
         settings=settings,
         connection=connection(),
         root=str(location()),
-        tatami=tatami,
+        tatami=tatami or (template == "edited" and "tatami_model" in vals),
         partner=template == TEXT and MODELS[s.model]["partner"],
     )
 
@@ -385,9 +403,93 @@ def start(request, approved=None):
     )
 
 
+def open_browser(url):
+    if "FINISHED" not in bpy.ops.wm.url_open(url=url):
+        raise ValueError("Could not open the default browser.")
+
+
+def disconnect():
+    edit = runtime.edit
+    runtime.edit = None
+    if edit:
+        runtime.bridge.submit(edit.close)
+
+
+def edit_workflow():
+    bound = prepare(editing=True)["bound"]
+    title, canvas = runtime.title, runtime.canvas
+
+    def connect(report, stop):
+        edit = link.begin(bound, title, canvas)
+        if stop.is_set():
+            edit.close()
+            return None
+        return edit
+
+    def connected(edit):
+        if edit is None or runtime.stop.is_set():
+            if edit:
+                runtime.bridge.submit(edit.close)
+            status("Edit cancelled.")
+            return
+        runtime.edit = edit
+        runtime.busy = True
+        try:
+            open_browser(edit.url)
+        except Exception:
+            disconnect()
+            raise
+        status("Opening workflow in local ComfyUI…")
+
+    background(connect, connected)
+
+
+def poll_edit():
+    edit = runtime.edit
+    if not edit or time.monotonic() < edit.next_poll:
+        return
+    edit.next_poll = float("inf")
+
+    def failed(exc):
+        if runtime.edit is edit:
+            disconnect()
+            fail(exc)
+
+    def received(result):
+        if runtime.edit is not edit:
+            return
+        if result.get("data") is None:
+            if result.get("opened") and not edit.opened:
+                edit.opened = True
+                status("Edit in ComfyUI, then click Send to Blender.")
+            if not edit.opened and time.monotonic() - edit.started > 60:
+                failed(
+                    ValueError(
+                        "ComfyUI did not connect. Enable the Blender bridge frontend extension and reload ComfyUI."
+                    )
+                )
+                return
+            edit.next_poll = time.monotonic() + 1
+            return
+        runtime.edit = None
+        runtime.busy = False
+        wf, canvas = link.receive(edit.bound, result["data"])
+        load(wf, "edited", edit.title)
+        runtime.canvas = canvas
+        suffix = (
+            " Choose local input files again."
+            if any(i.type == "File" for i in wf.interface.inputs)
+            else ""
+        )
+        status("Received edits. Review before running." + suffix)
+
+    runtime.bridge.submit(edit.poll, on_done=received, on_error=failed)
+
+
 def pump():
     try:
         runtime.bridge.pump()
+        poll_edit()
     except Exception as exc:
         fail(exc)
     return 0.15
@@ -397,6 +499,8 @@ def pump():
 def reset(*args):
     if runtime.stop:
         runtime.stop.set()
+    disconnect()
+    runtime.canvas = None
     runtime.generation += 1
     runtime.bound = runtime.pending = None
     runtime.busy = False
@@ -405,7 +509,7 @@ def reset(*args):
 
 class STUDIO_OT_import(bpy.types.Operator):
     bl_idname = "comfy_studio.open"
-    bl_label = "Open API Workflow"
+    bl_label = "Open Workflow JSON"
     filepath: StringProperty(subtype="FILE_PATH")
     filter_glob: StringProperty(default="*.json", options={"HIDDEN"})
 
@@ -417,10 +521,19 @@ class STUDIO_OT_import(bpy.types.Operator):
         if runtime.busy or runtime.pending:
             return {"CANCELLED"}
         try:
-            wf = BoundWorkflow.from_file(self.filepath)
+            data = json.loads(Path(self.filepath).read_text(encoding="utf-8-sig"))
+            wf = BoundWorkflow.from_json(data)
+            canvas = data.get("blender_canvas") if "prompt" in data else None
+            if canvas is not None:
+                link.validate_canvas(canvas)
             if state().backend == "router":
                 state().backend = "local"
-            load(wf, "custom", wf.interface.display_name or Path(self.filepath).stem)
+            load(
+                wf,
+                "edited" if canvas else "custom",
+                wf.interface.display_name or Path(self.filepath).stem,
+            )
+            runtime.canvas = canvas
         except Exception as exc:
             fail(exc)
             return {"CANCELLED"}
@@ -429,27 +542,44 @@ class STUDIO_OT_import(bpy.types.Operator):
 
 class STUDIO_OT_export(bpy.types.Operator):
     bl_idname = "comfy_studio.export"
-    bl_label = "Save API Graph"
+    bl_label = "Save Workflow"
+    bundle: BoolProperty(default=False, options={"HIDDEN", "SKIP_SAVE"})
     filepath: StringProperty(subtype="FILE_PATH")
     check_existing: BoolProperty(default=True, options={"HIDDEN"})
 
     def invoke(self, context, event):
-        self.filepath = runtime.template + ".json"
+        self.filepath = runtime.template + (".blender.json" if self.bundle else ".json")
         context.window_manager.fileselect_add(self)
         return {"RUNNING_MODAL"}
 
     def execute(self, context):
         try:
-            req = prepare()
+            req = prepare(editing=True)
             wf = req["bound"]
             for inp in wf.interface.inputs:
                 if inp.type == "File":
                     wf.set(inp.name, Path(wf.get(inp.name)).name)
             graph = wf.materialize().workflow.json
+            if self.bundle:
+                if not runtime.canvas:
+                    raise ValueError("Send the workflow back from ComfyUI first.")
+                manifest = wf.interface.to_manifest()
+                manifest["display_name"] = runtime.title
+                for item in manifest.get("inputs", []):
+                    item.pop("default", None)
+                graph = dict(
+                    prompt=graph,
+                    comfy_interface=manifest,
+                    blender_canvas=runtime.canvas,
+                )
             Path(bpy.path.ensure_ext(self.filepath, ".json")).write_text(
                 json.dumps(graph, indent=2)
             )
-            status("Saved API graph. Reselect source files in ComfyUI.")
+            status(
+                "Saved editable workflow."
+                if self.bundle
+                else "Saved API graph. Reselect source files in ComfyUI."
+            )
         except Exception as exc:
             fail(exc)
             return {"CANCELLED"}
@@ -465,6 +595,7 @@ class STUDIO_OT_action(bpy.types.Operator):
     @classmethod
     def description(cls, context, properties):
         return {
+            "edit": "Edit the configured graph in local ComfyUI without queuing it",
             "camera": "Render the active camera as PNG",
             "texture": "Use the active material's selected Image Texture",
             "run": "Check service and inputs. Paid runs require a separate confirmation.",
@@ -502,11 +633,18 @@ class STUDIO_OT_action(bpy.types.Operator):
                     if preset.name == target:
                         for key, val in preset.values.items():
                             set_field(s.fields[key], val)
+            elif action == "edit":
+                edit_workflow()
             elif action == "run":
                 start(prepare())
             elif action == "cancel":
                 runtime.stop.set()
-                status("Requesting cancellation…")
+                if runtime.edit:
+                    disconnect()
+                    runtime.busy = False
+                    status("Disconnected. Blender kept the original form.")
+                else:
+                    status("Requesting cancellation…")
             elif action == "approve":
                 req, reason = runtime.pending
                 runtime.pending = None
@@ -521,9 +659,12 @@ class STUDIO_OT_action(bpy.types.Operator):
             elif action == "folder":
                 bpy.ops.wm.path_open(filepath=str(location()))
             elif action == "graph":
-                import webbrowser
 
-                webbrowser.open("http://127.0.0.1:8188/")
+                def opened(base):
+                    open_browser(base + "/")
+                    status("")
+
+                background(lambda report, stop: link.frontend(), opened)
             else:
                 block = next(b for b in results() if handle(b) == s.selected)
                 if action == "apply":

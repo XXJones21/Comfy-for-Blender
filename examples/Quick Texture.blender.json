@@ -1,0 +1,577 @@
+{
+  "prompt": {
+    "3": {
+      "inputs": {
+        "seed": 1846,
+        "steps": 8,
+        "cfg": 8,
+        "sampler_name": "euler",
+        "scheduler": "normal",
+        "denoise": 1,
+        "model": [
+          "4",
+          0
+        ],
+        "positive": [
+          "6",
+          0
+        ],
+        "negative": [
+          "7",
+          0
+        ],
+        "latent_image": [
+          "5",
+          0
+        ]
+      },
+      "class_type": "KSampler",
+      "_meta": {
+        "title": "KSampler"
+      }
+    },
+    "4": {
+      "inputs": {
+        "ckpt_name": "v1-5-pruned-emaonly-fp16.safetensors"
+      },
+      "class_type": "CheckpointLoaderSimple",
+      "_meta": {
+        "title": "Load Checkpoint"
+      }
+    },
+    "5": {
+      "inputs": {
+        "width": 512,
+        "height": 512,
+        "batch_size": 1
+      },
+      "class_type": "EmptyLatentImage",
+      "_meta": {
+        "title": "Empty Latent Image"
+      }
+    },
+    "6": {
+      "inputs": {
+        "text": "Blue mosaic stone tiles, seamless texture",
+        "clip": [
+          "4",
+          1
+        ]
+      },
+      "class_type": "CLIPTextEncode",
+      "_meta": {
+        "title": "CLIP Text Encode (Prompt)"
+      }
+    },
+    "7": {
+      "inputs": {
+        "text": "perspective, shadows, seams, borders, text, watermark, blurry",
+        "clip": [
+          "4",
+          1
+        ]
+      },
+      "class_type": "CLIPTextEncode",
+      "_meta": {
+        "title": "CLIP Text Encode (Negative Prompt)"
+      }
+    },
+    "8": {
+      "inputs": {
+        "samples": [
+          "3",
+          0
+        ],
+        "vae": [
+          "4",
+          2
+        ]
+      },
+      "class_type": "VAEDecode",
+      "_meta": {
+        "title": "VAE Decode"
+      }
+    },
+    "9": {
+      "inputs": {
+        "filename_prefix": "blender_texture",
+        "images": [
+          "8",
+          0
+        ]
+      },
+      "class_type": "SaveImage",
+      "_meta": {
+        "title": "Save Image"
+      }
+    }
+  },
+  "comfy_interface": {
+    "version": 1,
+    "display_name": "SD 1.5 \u2022 Quick Texture",
+    "description": "A square texture from a text prompt, for a material's base color. SD1.5 at 512x512.",
+    "category": "texture",
+    "inputs": [
+      {
+        "name": "prompt",
+        "node_id": "6",
+        "input": "text",
+        "type": "Text",
+        "label": "Prompt"
+      },
+      {
+        "name": "negative",
+        "node_id": "7",
+        "input": "text",
+        "type": "Text",
+        "label": "Negative prompt"
+      },
+      {
+        "name": "seed",
+        "node_id": "3",
+        "input": "seed",
+        "type": "Seed"
+      },
+      {
+        "name": "steps",
+        "node_id": "3",
+        "input": "steps",
+        "type": "Int",
+        "min": 1.0,
+        "max": 50.0
+      }
+    ],
+    "outputs": [
+      {
+        "name": "albedo",
+        "node_id": "9",
+        "kind": "Image",
+        "role": "base_color",
+        "hints": {
+          "blender": {
+            "colorspace": "sRGB"
+          }
+        }
+      }
+    ],
+    "presets": [
+      {
+        "name": "Draft",
+        "values": {
+          "steps": 8
+        }
+      },
+      {
+        "name": "Final",
+        "values": {
+          "steps": 30
+        }
+      }
+    ]
+  },
+  "blender_canvas": {
+    "id": "225b2719-8a2e-4c4e-ab6f-dbd2bac411a9",
+    "revision": 0,
+    "last_node_id": 9,
+    "last_link_id": 9,
+    "nodes": [
+      {
+        "id": 3,
+        "type": "KSampler",
+        "pos": [
+          970,
+          130
+        ],
+        "size": [
+          270,
+          262
+        ],
+        "flags": {},
+        "order": 4,
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "KSampler"
+        },
+        "inputs": [
+          {
+            "name": "model",
+            "type": "MODEL",
+            "link": 1
+          },
+          {
+            "name": "positive",
+            "type": "CONDITIONING",
+            "link": 2
+          },
+          {
+            "name": "negative",
+            "type": "CONDITIONING",
+            "link": 3
+          },
+          {
+            "name": "latent_image",
+            "type": "LATENT",
+            "link": 4
+          }
+        ],
+        "outputs": [
+          {
+            "name": "LATENT",
+            "type": "LATENT",
+            "links": [
+              7
+            ]
+          }
+        ],
+        "widgets_values": [
+          1846,
+          "randomize",
+          8,
+          8,
+          "euler",
+          "normal",
+          1
+        ],
+        "widgets_values_named": {
+          "seed": 1846,
+          "control_after_generate": "randomize",
+          "steps": 8,
+          "cfg": 8,
+          "sampler_name": "euler",
+          "scheduler": "normal",
+          "denoise": 1
+        }
+      },
+      {
+        "id": 4,
+        "type": "CheckpointLoaderSimple",
+        "pos": [
+          100,
+          130
+        ],
+        "size": [
+          270,
+          98
+        ],
+        "flags": {},
+        "order": 0,
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "CheckpointLoaderSimple"
+        },
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "MODEL",
+            "type": "MODEL",
+            "links": [
+              1
+            ]
+          },
+          {
+            "name": "CLIP",
+            "type": "CLIP",
+            "links": [
+              5,
+              6
+            ]
+          },
+          {
+            "name": "VAE",
+            "type": "VAE",
+            "links": [
+              8
+            ]
+          }
+        ],
+        "widgets_values": [
+          "v1-5-pruned-emaonly-fp16.safetensors"
+        ],
+        "widgets_values_named": {
+          "ckpt_name": "v1-5-pruned-emaonly-fp16.safetensors"
+        }
+      },
+      {
+        "id": 5,
+        "type": "EmptyLatentImage",
+        "pos": [
+          100,
+          358
+        ],
+        "size": [
+          270,
+          106
+        ],
+        "flags": {},
+        "order": 1,
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "EmptyLatentImage"
+        },
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "LATENT",
+            "type": "LATENT",
+            "links": [
+              4
+            ]
+          }
+        ],
+        "widgets_values": [
+          512,
+          512,
+          1
+        ],
+        "widgets_values_named": {
+          "width": 512,
+          "height": 512,
+          "batch_size": 1
+        }
+      },
+      {
+        "id": 6,
+        "type": "CLIPTextEncode",
+        "pos": [
+          470,
+          60
+        ],
+        "size": [
+          400,
+          200
+        ],
+        "flags": {},
+        "order": 2,
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "CLIPTextEncode"
+        },
+        "inputs": [
+          {
+            "name": "clip",
+            "type": "CLIP",
+            "link": 5
+          }
+        ],
+        "outputs": [
+          {
+            "name": "CONDITIONING",
+            "type": "CONDITIONING",
+            "links": [
+              2
+            ]
+          }
+        ],
+        "widgets_values": [
+          "Blue mosaic stone tiles, seamless texture"
+        ],
+        "widgets_values_named": {
+          "text": "Blue mosaic stone tiles, seamless texture"
+        }
+      },
+      {
+        "id": 7,
+        "type": "CLIPTextEncode",
+        "pos": [
+          470,
+          460
+        ],
+        "size": [
+          400,
+          200
+        ],
+        "flags": {},
+        "order": 3,
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "CLIPTextEncode"
+        },
+        "inputs": [
+          {
+            "name": "clip",
+            "type": "CLIP",
+            "link": 6
+          }
+        ],
+        "outputs": [
+          {
+            "name": "CONDITIONING",
+            "type": "CONDITIONING",
+            "links": [
+              3
+            ]
+          }
+        ],
+        "title": "CLIP Text Encode (Negative Prompt)",
+        "widgets_values": [
+          "perspective, shadows, seams, borders, text, watermark, blurry"
+        ],
+        "widgets_values_named": {
+          "text": "perspective, shadows, seams, borders, text, watermark, blurry"
+        }
+      },
+      {
+        "id": 8,
+        "type": "VAEDecode",
+        "pos": [
+          1340,
+          130
+        ],
+        "size": [
+          140,
+          46
+        ],
+        "flags": {},
+        "order": 5,
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "VAEDecode"
+        },
+        "inputs": [
+          {
+            "name": "samples",
+            "type": "LATENT",
+            "link": 7
+          },
+          {
+            "name": "vae",
+            "type": "VAE",
+            "link": 8
+          }
+        ],
+        "outputs": [
+          {
+            "name": "IMAGE",
+            "type": "IMAGE",
+            "links": [
+              9
+            ]
+          }
+        ]
+      },
+      {
+        "id": 9,
+        "type": "SaveImage",
+        "pos": [
+          1580,
+          130
+        ],
+        "size": [
+          270,
+          58
+        ],
+        "flags": {},
+        "order": 6,
+        "mode": 0,
+        "properties": {},
+        "inputs": [
+          {
+            "name": "images",
+            "type": "IMAGE",
+            "link": 9
+          }
+        ],
+        "outputs": [
+          {
+            "name": "images",
+            "type": "IMAGE",
+            "links": null
+          }
+        ],
+        "widgets_values": [
+          "blender_texture"
+        ],
+        "widgets_values_named": {
+          "filename_prefix": "blender_texture"
+        }
+      }
+    ],
+    "links": [
+      [
+        1,
+        4,
+        0,
+        3,
+        0,
+        "MODEL"
+      ],
+      [
+        7,
+        3,
+        0,
+        8,
+        0,
+        "LATENT"
+      ],
+      [
+        8,
+        4,
+        2,
+        8,
+        1,
+        "VAE"
+      ],
+      [
+        9,
+        8,
+        0,
+        9,
+        0,
+        "IMAGE"
+      ],
+      [
+        2,
+        6,
+        0,
+        3,
+        1,
+        "CONDITIONING"
+      ],
+      [
+        3,
+        7,
+        0,
+        3,
+        2,
+        "CONDITIONING"
+      ],
+      [
+        4,
+        5,
+        0,
+        3,
+        3,
+        "LATENT"
+      ],
+      [
+        5,
+        4,
+        1,
+        6,
+        0,
+        "CLIP"
+      ],
+      [
+        6,
+        4,
+        1,
+        7,
+        0,
+        "CLIP"
+      ]
+    ],
+    "groups": [],
+    "config": {},
+    "extra": {
+      "ds": {
+        "scale": 0.635593220338983,
+        "offset": [
+          205,
+          378.73333333333335
+        ]
+      },
+      "frontendVersion": "1.61.21"
+    },
+    "version": 0.4
+  }
+}

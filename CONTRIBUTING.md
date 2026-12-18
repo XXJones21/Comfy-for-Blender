@@ -10,11 +10,27 @@ Run this from the repository root.
 python3 build.py --test
 ```
 
-If Blender is installed elsewhere, set `BLENDER` to its executable path. The script verifies [wheel checksums](wheels.sha256), stages the extension, builds and validates the ZIP, installs it into an isolated Blender profile and runs the tests. A successful build places the package in `dist/`. Running without flags skips the installation tests.
+If Blender is installed elsewhere, set `BLENDER` to its executable path. The script verifies [wheel checksums](wheels.sha256), stages the extension, builds and validates the ZIP, installs it into an isolated Blender profile and runs the tests. A successful build places both ZIPs in `dist/`. Running without flags skips the installation tests.
 
-To try the UI, use **Install from Disk** on the ZIP. Restart Blender if the pilot or an older build was loaded, then open [Ocean Jasper](examples/Ocean%20Jasper.blend). Press **N** over the 3D View, choose **Comfy**, then **Assets → Comfy • Ocean Jasper → Restore Settings**. Check that the seed is 1652409. Restoring settings submits no job.
+To try the UI, use **Install from Disk** on the Blender ZIP. Restart Blender if the pilot or an older build was loaded, then open [Ocean Jasper](examples/Ocean%20Jasper.blend). Press **N** over the 3D View, choose **Comfy**, then **Assets → Comfy • Ocean Jasper → Restore Settings**. Check that the seed is 1652409. Restoring settings submits no job.
 
 For the optional local test, start a trusted local ComfyUI with the SD 1.5 checkpoint listed in the [README](README.md). Run `python3 build.py --live`. It adds two local jobs. One sends a synthetic image through the original five output nodes. The other generates an SD 1.5 texture, assigns it to a mesh, saves the file and reopens it. The server retains its outputs. Neither test confirms a paid job.
+
+## Test the workflow bridge
+
+Install the [companion](docs/frontend.md) into an idle local ComfyUI. Have Node.js and Playwright with its Chromium binary available. The test uses `require("playwright")` in [editor.cjs](tests/editor.cjs). For a temporary test setup on macOS, run the following from the repository root.
+
+```sh
+testdir="$(mktemp -d)"
+npm install --prefix "$testdir" playwright
+"$testdir/node_modules/.bin/playwright" install chromium
+BLENDER_USER_RESOURCES="$testdir/profile" NODE_PATH="$testdir/node_modules" \
+  "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}" \
+  -b --factory-startup --python-exit-code 1 -P tests/roundtrip.py \
+  -- dist/comfy_studio-0.3.0.zip
+```
+
+[roundtrip.py](tests/roundtrip.py) redirects the browser launcher to an isolated Chromium session. It uses the Blender operators, ComfyUI frontend and local server. It checks disconnect, a muted Save Image node, two transfers, form edits, saved layout, named output and unchanged queue and history. Append `--starters` after the ZIP to check all 11 starters. This requires the partner node definitions enabled in ComfyUI. It sends no jobs. Append `--run` to add one local SD 1.5 generation and check the resulting material and provenance. Do this only with the checkpoint installed. Avoid unrelated submissions during the test.
 
 ## Where to make changes
 
@@ -24,7 +40,7 @@ For the optional local test, start a trusted local ComfyUI with the SD 1.5 check
 | Workflow and model recipes | [recipes.py](comfy_studio/recipes.py), [workflow bundles](comfy_studio/workflows), [offline tests](tests/offline.py) |
 | SDK, service selection, costs and downloads | [engine.py](comfy_studio/engine.py), [offline tests](tests/offline.py) |
 | Material nodes, packed data, audio and GLB import | [assets.py](comfy_studio/assets.py), [Blender integration tests](tests/blender.py) |
-| Graph editor proposal | [Frontend design](docs/frontend.md) |
+| Browser workflow handoff | [Blender client](comfy_studio/link.py), [local exchange](comfy_blender_bridge/exchange.py), [frontend extension](comfy_blender_bridge/web/bridge.js), [guide](docs/frontend.md) |
 
 Keep Blender API calls on the main thread. Use HostBridge for network calls. Imported graphs must never select local files to upload or decide where credentials go. Preserve the explicit approval step before paid jobs. The internal extension and operator ID `comfy_studio` preserves existing installations and user storage. Display the name **Comfy for Blender**.
 
