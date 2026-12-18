@@ -1,0 +1,39 @@
+# Contributing to Comfy for Blender
+
+The first goal is a working install from a clean checkout. You need Blender 5.3 on Apple Silicon and Python 3.9 or newer for the build script. Blender supplies its own Python 3.13 for the extension. You can build and test offline.
+
+## Build and check
+
+Run this from the repository root.
+
+```sh
+python3 build.py --test
+```
+
+If Blender is installed elsewhere, set `BLENDER` to its executable path. The script verifies [wheel checksums](wheels.sha256), stages the extension, builds and validates the ZIP, installs it into an isolated Blender profile and runs the tests. A successful build places the package in `dist/`. Running without flags skips the installation tests.
+
+To try the UI, use **Install from Disk** on the ZIP. Restart Blender if the pilot or an older build was loaded, then open [Ocean Jasper](examples/Ocean%20Jasper.blend). Press **N** over the 3D View, choose **Comfy**, then **Assets → Comfy • Ocean Jasper → Restore Settings**. Check that the seed is 1652409. Restoring settings submits no job.
+
+For the optional local test, start a trusted local ComfyUI with the SD 1.5 checkpoint listed in the [README](README.md). Run `python3 build.py --live`. It adds two local jobs. One sends a synthetic image through the original five output nodes. The other generates an SD 1.5 texture, assigns it to a mesh, saves the file and reopens it. The server retains its outputs. Neither test confirms a paid job.
+
+## Where to make changes
+
+| Task | Code and checks |
+| --- | --- |
+| Sidebar, form state and operators | [panel.py](comfy_studio/panel.py), [studio.py](comfy_studio/studio.py), [Blender integration tests](tests/blender.py) |
+| Workflow and model recipes | [recipes.py](comfy_studio/recipes.py), [workflow bundles](comfy_studio/workflows), [offline tests](tests/offline.py) |
+| SDK, service selection, costs and downloads | [engine.py](comfy_studio/engine.py), [offline tests](tests/offline.py) |
+| Material nodes, packed data, audio and GLB import | [assets.py](comfy_studio/assets.py), [Blender integration tests](tests/blender.py) |
+| Graph editor proposal | [Frontend design](docs/frontend.md) |
+
+Keep Blender API calls on the main thread. Use HostBridge for network calls. Imported graphs must never select local files to upload or decide where credentials go. Preserve the explicit approval step before paid jobs. The internal extension and operator ID `comfy_studio` preserves existing installations and user storage. Display the name **Comfy for Blender**.
+
+## Updating dependencies
+
+The 23 wheels in [comfy_studio/wheels](comfy_studio/wheels) are the tested set from the original extension. These include native arm64 dependencies. The SDK is a development snapshot of commit `76c5c4fbad53fe19ae58173ad2ebe63630c12e31` on top of [PR 256](https://github.com/Comfy-Org/comfy-python-sdk/pull/256). This extra local commit may be unavailable upstream. The included wheel makes the current build independent of access to it. The Router fixtures in [tests/schemas](tests/schemas) come from the same SDK checkout.
+
+When upgrading, review the source, version and platform of each new wheel. Use a distinct SDK version because Blender can reuse a wheel with an unchanged version. Replace superseded files, update the manifest wheel list and regenerate the inventory with `shasum -a 256 comfy_studio/wheels/*.whl > wheels.sha256`. Re-run the offline checks, test installation over the previous extension and record the tested revisions.
+
+## Sharing changes
+
+Include the Blender version, platform, steps to reproduce, checks run and any untested services. Keep generated ZIPs in the ignored dist directory. Review screenshots, prompts, source paths and .blend metadata for private information. Keep credentials out of files, logs and commits. Before public distribution review the inherited resources and their [notices](comfy_studio/NOTICE.txt). The reference Unreal checkout had no repository-wide license.

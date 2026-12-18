@@ -1,0 +1,9 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+*.blend[0-9]*
+.venv/
+.ruff_cache/
+.pytest_cache/
+dist/
+*.zip
