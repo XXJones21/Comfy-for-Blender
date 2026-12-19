@@ -14,7 +14,7 @@ If Blender is installed elsewhere, set `BLENDER` to its executable path. The scr
 
 To try the UI, use **Install from Disk** on the Blender ZIP. Restart Blender if the pilot or an older build was loaded, then open [Ocean Jasper](examples/Ocean%20Jasper.blend). Press **N** over the 3D View, choose **Comfy**, then **Assets → Comfy • Ocean Jasper → Restore Settings**. Check that the seed is 1652409. Restoring settings submits no job.
 
-For the optional local test, start a trusted local ComfyUI with the SD 1.5 checkpoint listed in the [README](README.md). Run `python3 build.py --live`. It adds two local jobs. One sends a synthetic image through the original five output nodes. The other generates an SD 1.5 texture, assigns it to a mesh, saves the file and reopens it. The server retains its outputs. Neither test confirms a paid job.
+For the optional local test, start a trusted local ComfyUI with the SD 1.5 checkpoint listed in the [guide](docs/guide.md#try-the-example). Run `python3 build.py --live`. It adds two local jobs. One sends a synthetic image through the original five output nodes. The other generates an SD 1.5 texture, assigns it to a mesh, saves the file and reopens it. The server retains its outputs. Neither test confirms a paid job.
 
 ## Test the workflow bridge
 
@@ -27,7 +27,7 @@ npm install --prefix "$testdir" playwright
 BLENDER_USER_RESOURCES="$testdir/profile" NODE_PATH="$testdir/node_modules" \
   "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}" \
   -b --factory-startup --python-exit-code 1 -P tests/roundtrip.py \
-  -- dist/comfy_studio-0.4.0.zip
+  -- dist/comfy_studio-0.5.0.zip
 ```
 
 [roundtrip.py](tests/roundtrip.py) redirects the browser launcher to an isolated Chromium session. It uses the Blender operators, ComfyUI frontend and local server. It checks disconnect, a muted Save Image node, two transfers, form edits, saved layout, named output and unchanged queue and history. Append `--starters` after the ZIP to check all 11 starters. This requires the partner node definitions enabled in ComfyUI. It sends no jobs. Append `--run` to add one local SD 1.5 generation and check the resulting material and provenance. Do this only with the checkpoint installed. Avoid unrelated submissions during the test.
@@ -39,11 +39,11 @@ Use an idle, trusted local server with the companion installed. Adjust the port 
 ```sh
 BLENDER_USER_RESOURCES="$(mktemp -d)" \
   "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}" \
-  --factory-startup --python-exit-code 1 -P tests/embedded.py \
-  -- dist/comfy_studio-0.4.0.zip http://127.0.0.1:8188
+  --enable-event-simulate --factory-startup --python-exit-code 1 -P tests/embedded.py \
+  -- dist/comfy_studio-0.5.0.zip http://127.0.0.1:8188 --dock
 ```
 
-Check the console for `PASS embedded session`. The test checks three sends, unchanged WebKit page and workflow list, Blender edits, scene visibility, keyboard input, resizing, discard and queue state. If the test window loses focus, the first send can use a logged DOM click. Later sends exercise the Blender control. Set `BRIDGE_SHOTS` to an existing folder to capture only the test window. For browser reconnect and conflicting edits use the Playwright installation from the preceding section.
+Check the console for `PASS embedded session`. The `--dock` run simulates a drag on the native divider, changes the ComfyUI area to a Shader Editor and back, and verifies that the underlying page and workflow survive. Omit `--dock` and `--enable-event-simulate` for the viewport overlay test. The test checks three sends, unchanged WebKit page and workflow list, Blender edits, scene visibility, keyboard input, resizing, discard and queue state. If the test window loses focus, the first send can use a logged DOM click. Later sends exercise the Blender control. Set `BRIDGE_SHOTS` to an existing folder to capture only the test window. For browser reconnect and conflicting edits use the Playwright installation from the preceding section.
 
 ```sh
 NODE_PATH="$testdir/node_modules" node tests/reconnect.cjs http://127.0.0.1:8188
@@ -57,7 +57,7 @@ NODE_PATH="$testdir/node_modules" node tests/reconnect.cjs http://127.0.0.1:8188
 | Workflow and model recipes | [recipes.py](comfy_studio/recipes.py), [workflow bundles](comfy_studio/workflows), [offline tests](tests/offline.py) |
 | SDK, service selection, costs and downloads | [engine.py](comfy_studio/engine.py), [offline tests](tests/offline.py) |
 | Material nodes, packed data, audio and GLB import | [assets.py](comfy_studio/assets.py), [Blender integration tests](tests/blender.py) |
-| Embedded Graph | [View and region tracking](comfy_studio/graph.py), [AppKit and WebKit host](native/GraphView.m), [GUI test](tests/embedded.py) |
+| Embedded Graph | [Node Editor subtype and header](comfy_studio/editor.py), [view and region tracking](comfy_studio/graph.py), [AppKit and WebKit host](native/GraphView.m), [GUI test](tests/embedded.py) |
 | Browser workflow handoff | [Blender client](comfy_studio/link.py), [local exchange](comfy_blender_bridge/exchange.py), [frontend extension](comfy_blender_bridge/web/bridge.js), [guide](docs/frontend.md) |
 
 Keep Blender API calls on the main thread. Use HostBridge for network calls. Imported graphs must never select local files to upload or decide where credentials go. Preserve the explicit approval step before paid jobs. The internal extension and operator ID `comfy_studio` preserves existing installations and user storage. Display the name **Comfy for Blender**.

@@ -1,4 +1,4 @@
-"""Place a macOS WebKit subview over the visible portion of a Blender 3D View."""
+"""Track the live WebKit view in a ComfyUI editor or a 3D View overlay."""
 
 import ctypes
 import sys
@@ -6,9 +6,56 @@ from pathlib import Path
 
 import bpy
 
+EDITOR = "ComfyUIEditor"
 _library = None
 active = None
 _parked = None
+
+
+def is_editor(area):
+    return bool(area and area.type == "NODE_EDITOR" and area.ui_type == EDITOR)
+
+
+def owner(area):
+    view = active or _parked
+    if view and view.docked and view.area == area.as_pointer():
+        return view
+
+
+def dock_area(context):
+    if is_editor(context.area):
+        return context.area
+    areas = context.window.screen.areas
+    candidates = [a for a in areas if is_editor(a)]
+    if candidates:
+        return next((a for a in candidates if owner(a)), candidates[0])
+    if (
+        not context.area
+        or context.area.type != "VIEW_3D"
+        or context.screen.show_fullscreen
+    ):
+        raise ValueError("Split a 3D View or select ComfyUI in an existing editor.")
+    before = {a.as_pointer() for a in areas}
+    result = bpy.ops.screen.area_split(direction="VERTICAL", factor=0.51)
+    new = next((a for a in areas if a.as_pointer() not in before), None)
+    if "FINISHED" not in result or new is None:
+        raise ValueError(
+            "Make the 3D View wider or select ComfyUI in an existing area."
+        )
+    new.ui_type = EDITOR
+    new.spaces.active.show_region_ui = False
+    new.spaces.active.show_region_toolbar = False
+    return new
+
+
+def tracked():
+    return active or (_parked if _parked and _parked.docked else None)
+
+
+def update():
+    view = tracked()
+    if view:
+        view.update()
 
 
 def native():
@@ -71,11 +118,12 @@ def bounds(area, fraction):
 
 
 class View:
-    def __init__(self, context):
-        if not context.area or context.area.type != "VIEW_3D":
+    def __init__(self, context, docked=False):
+        self.docked = docked
+        if not docked and (not context.area or context.area.type != "VIEW_3D"):
             raise ValueError("Open Graph from the Comfy sidebar in a 3D View.")
         self.window = context.window.as_pointer()
-        self.area = context.area.as_pointer()
+        self.area = 0 if docked else context.area.as_pointer()
         self.visible = True
         self.number = (
             _parked.number
@@ -86,16 +134,31 @@ class View:
             raise ValueError("Activate the Blender window and try again.")
 
     def show(self, edit):
-        global active
+        global active, _parked
+        if self.docked:
+            win = next(
+                (
+                    w
+                    for w in bpy.context.window_manager.windows
+                    if w.as_pointer() == self.window
+                ),
+                None,
+            )
+            if not win or not any(
+                is_editor(a) and a.as_pointer() == self.area for a in win.screen.areas
+            ):
+                raise ValueError("The ComfyUI editor is no longer visible.")
         self.base = edit.base
         lib = native()
+        if _parked:
+            lib.cb_park()
         if (
             _parked
             and _parked.base == edit.base
             and _parked.window == self.window
             and lib.cb_resume(self.number, edit.keys["key"].encode()) == 0
         ):
-            active = self
+            active, _parked = self, None
         else:
             close()
             if lib.cb_open(self.number, edit.url.encode()):
@@ -119,15 +182,29 @@ class View:
             (
                 a
                 for a in win.screen.areas
-                if a.as_pointer() == self.area and a.type == "VIEW_3D"
+                if a.as_pointer() == self.area
+                and (is_editor(a) if self.docked else a.type == "VIEW_3D")
             ),
             None,
         )
-        rect = (
-            bounds(area, wm.comfy_studio.graph_width)
-            if area and self.visible
-            else (0, 0, 0, 0)
-        )
+        if self.docked and self.visible and area:
+            region = next((r for r in area.regions if r.type == "WINDOW"), None)
+            # Leave Blender's borders and corner handles available for dragging.
+            pad = int(3 * bpy.context.preferences.system.pixel_size)
+            rect = (
+                (
+                    region.x + pad,
+                    region.y + pad,
+                    region.width - 2 * pad,
+                    region.height - 2 * pad,
+                )
+                if region
+                else (0, 0, 0, 0)
+            )
+        elif not self.docked and area and self.visible:
+            rect = bounds(area, wm.comfy_studio.graph_width)
+        else:
+            rect = (0, 0, 0, 0)
         # Blender's area coordinates include backing pixels on Retina displays.
         size = (win.width, win.height)
         if native().cb_frame(*rect, *size):

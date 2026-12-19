@@ -423,10 +423,12 @@ def disconnect():
         runtime.bridge.submit(edit.close)
 
 
-def edit_workflow(view=None):
+def edit_workflow(view=None, context=None):
     if not view:
         graph.close()
     bound = prepare(editing=True)["bound"]
+    if view and view.docked:
+        view.area = graph.dock_area(context).as_pointer()
     title, canvas = runtime.title, runtime.canvas
     previous = None if view else runtime.browser_link
     runtime.browser_link = None
@@ -514,13 +516,12 @@ def poll_edit():
 def pump():
     try:
         runtime.bridge.pump()
-        if graph.active:
-            graph.active.update()
+        graph.update()
         poll_edit()
     except Exception as exc:
         disconnect()
         fail(exc)
-    return 0.15
+    return 0.04 if graph.tracked() else 0.15
 
 
 @bpy.app.handlers.persistent
@@ -624,6 +625,14 @@ class STUDIO_OT_action(bpy.types.Operator):
     @classmethod
     def description(cls, context, properties):
         return {
+            "control": {
+                "fit": "Fit the workflow in this editor",
+                "send": "Return this graph to Blender without submitting a job",
+                "move": "Move the linked page without duplicating the workflow",
+                "toggle": "Toggle the graph without losing edits",
+            }.get(properties.target, "Adjust the graph view"),
+            "dock": "Open or reuse a resizable ComfyUI editor alongside the 3D View",
+            "release": "Release the embedded view and keep the accepted workflow",
             "embed": "Open the local ComfyUI graph inside this 3D View",
             "edit": "Open in Browser with the local ComfyUI bridge",
             "camera": "Render the active camera as PNG",
@@ -663,8 +672,19 @@ class STUDIO_OT_action(bpy.types.Operator):
                     if preset.name == target:
                         for key, val in preset.values.items():
                             set_field(s.fields[key], val)
+            elif action in {"dock", "dock_starter"}:
+                if action == "dock_starter":
+                    starter(target)
+                edit_workflow(graph.View(context, docked=True), context)
+            elif action == "release":
+                graph.close()
+                status("Graph closed. Accepted edits are still in Run.")
             elif action == "control":
-                if graph.active:
+                if graph.active and target == "move" and graph.is_editor(context.area):
+                    graph.active.area = context.area.as_pointer()
+                    graph.active.visible = True
+                    status("Moved the linked graph to this editor.")
+                elif graph.active:
                     graph.active.control(target)
             elif action == "embed":
                 edit_workflow(graph.View(context))

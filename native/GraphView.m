@@ -31,6 +31,14 @@ static ComfyGraphHost *host;
 
 int cb_window(void) {
     NSWindow *window = NSApp.keyWindow ?: NSApp.mainWindow;
+    // AppKit sometimes reports neither when Blender is in the background.
+    if (!window) {
+        for (NSWindow *candidate in NSApp.windows) {
+            if (!candidate.visible || !candidate.canBecomeMainWindow) continue;
+            if (window) return -1;
+            window = candidate;
+        }
+    }
     return window && window.contentView ? (int)window.windowNumber : -1;
 }
 
@@ -98,6 +106,9 @@ void cb_park(void) {
     if ([window.firstResponder isKindOfClass:NSView.class] &&
         [(NSView *)window.firstResponder isDescendantOf:view])
         [window makeFirstResponder:host.previous ?: window.contentView];
+    // A dock keeps the accepted graph visible while Blender edits its form.
+    // Disable the page until the next link is established.
+    [view evaluateJavaScript:@"document.body.inert = true" completionHandler:nil];
     view.hidden = YES;
 }
 
@@ -110,7 +121,7 @@ int cb_resume(int number, const char *key) {
     view.hidden = NO;
     [window makeFirstResponder:view];
     ComfyGraphHost *current = host;
-    [view callAsyncJavaScript:@"return typeof window.comfyBlenderResume === 'function' && window.comfyBlenderResume(ticket)"
+    [view callAsyncJavaScript:@"document.body.inert = false; return typeof window.comfyBlenderResume === 'function' && window.comfyBlenderResume(ticket)"
         arguments:@{@"ticket":[NSString stringWithUTF8String:key]} inFrame:nil
         inContentWorld:WKContentWorld.pageWorld completionHandler:^(id result, NSError *error) {
             if (host == current && (error || ![result isEqual:@YES])) current.failure = 4;

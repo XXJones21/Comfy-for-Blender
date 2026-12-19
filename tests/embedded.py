@@ -10,7 +10,9 @@ import traceback
 from pathlib import Path
 
 profile = Path(os.environ["BLENDER_USER_RESOURCES"])
-package, url = sys.argv[sys.argv.index("--") + 1 :]
+package, url, *options = sys.argv[sys.argv.index("--") + 1 :]
+docked = "--dock" in options
+action = "dock" if docked else "embed"
 bpy.context.preferences.view.show_splash = False
 assert bpy.ops.extensions.package_install_files(
     filepath=str(Path(package).resolve()), repo="user_default", enable_on_install=True
@@ -43,7 +45,9 @@ lib.probeClick.argtypes = [ctypes.c_int, ctypes.c_double, ctypes.c_double]
 
 
 def evaluate(js):
-    lib.probeJS(graph.active.number, ("JSON.stringify((()=>{" + js + "})())").encode())
+    lib.probeJS(
+        graph.tracked().number, ("JSON.stringify((()=>{" + js + "})())").encode()
+    )
     for _ in range(80):
         yield 0.05
         if value := lib.probeResult():
@@ -59,7 +63,7 @@ def screenshot(name):
                 "-x",
                 "-o",
                 "-l",
-                str(graph.active.number),
+                str(graph.tracked().number),
                 str(Path(dest) / name),
             ]
         )
@@ -94,10 +98,20 @@ def test():
         graph.bounds(area, 100),
         flush=True,
     )
+    before = len(bpy.context.screen.areas)
     for index in range(3):
         state.fields["prompt"].text = "Blender pass " + str(index)
-        with bpy.context.temp_override(area=area, region=reg):
-            assert bpy.ops.comfy_studio.action(action="embed") == {"FINISHED"}, (
+        target = (
+            next((a for a in bpy.context.screen.areas if graph.is_editor(a)), None)
+            if docked and index == 1
+            else None
+        )
+        current = target or area
+        region = (
+            next(r for r in current.regions if r.type == "HEADER") if target else reg
+        )
+        with bpy.context.temp_override(area=current, region=region):
+            assert bpy.ops.comfy_studio.action(action=action) == {"FINISHED"}, (
                 state.status
             )
         for _ in range(140):
@@ -113,18 +127,61 @@ def test():
           const n=root.getNodeById(6);
           return {tabs:store.openWorkflows.map(w=>w.path),title:document.title,
             id:performance.timeOrigin,prompt:n?.widgets?.find(w=>w.name==='text')?.value,
-            pos:Array.from(n?.pos??[]), width:innerWidth, text:document.body.innerText.slice(-180)};
+            pos:Array.from(n?.pos??[]), width:innerWidth, height:innerHeight, text:document.body.innerText.slice(-180)};
         """)
         print("VIEW", index, report, flush=True)
         if index == 0:
             first = report
             assert len([t for t in first["tabs"] if "Blender –" in t]) == 1
-            screenshot("inside.png")
-            state.graph_width = 68
-            yield 0.7
-            narrow = yield from evaluate("return innerWidth;")
-            assert narrow < first["width"]
-            screenshot("split.png")
+            if docked:
+                assert len(bpy.context.screen.areas) == before + 1
+                dock = next(a for a in bpy.context.screen.areas if graph.is_editor(a))
+                assert dock.x > area.x and area.type == "VIEW_3D"
+                print(
+                    "DOCK",
+                    dock.x,
+                    dock.y,
+                    dock.width,
+                    dock.height,
+                    [(r.type, r.width, r.height) for r in dock.regions],
+                    flush=True,
+                )
+                screenshot("docked.png")
+                width = dock.width
+                x, y = dock.x - 4, dock.y + dock.height // 2
+                for kind, value, dx in [
+                    ("MOUSEMOVE", "NOTHING", 0),
+                    ("LEFTMOUSE", "PRESS", 0),
+                    ("MOUSEMOVE", "NOTHING", -60),
+                    ("MOUSEMOVE", "NOTHING", -180),
+                    ("LEFTMOUSE", "RELEASE", -180),
+                ]:
+                    bpy.context.window.event_simulate(
+                        type=kind, value=value, x=x + dx, y=y
+                    )
+                    yield 0.12
+                yield 0.35
+                page_width = yield from evaluate("return innerWidth;")
+                print(
+                    "RESIZE", width, dock.width, report["width"], page_width, flush=True
+                )
+                assert dock.width > width and page_width > report["width"]
+                screenshot("dock-resized.png")
+                dock.ui_type = "ShaderNodeTree"
+                yield 0.4
+                screenshot("dock-shader.png")
+                dock.ui_type = graph.EDITOR
+                yield 0.4
+                assert (
+                    yield from evaluate("return performance.timeOrigin;")
+                ) == report["id"]
+            else:
+                screenshot("inside.png")
+                state.graph_width = 68
+                yield 0.7
+                narrow = yield from evaluate("return innerWidth;")
+                assert narrow < first["width"]
+                screenshot("split.png")
             for visible in [False, True]:
                 bpy.ops.comfy_studio.action(action="control", target="toggle")
                 assert graph.active.visible == visible
@@ -134,6 +191,7 @@ def test():
         else:
             assert report["tabs"] == first["tabs"] and report["id"] == first["id"]
             assert report["pos"] == [470, 60]
+        assert not (yield from evaluate("return document.body.inert;"))
         assert report["prompt"] == "Blender pass " + str(index)
         coords = yield from evaluate("""
           const app=window.comfyAPI.app.app, root=app.rootGraph??app.graph;
@@ -189,9 +247,15 @@ def test():
         assert not studio.runtime.busy and not state.error, state.status
         assert state.fields["prompt"].text == "Received from Graph"
         assert counts() == original
+        if docked and not index:
+            yield 0.3
+            assert (yield from evaluate("return document.body.inert;"))
+            screenshot("dock-sent.png")
+        if docked:
+            assert len(bpy.context.screen.areas) == before + 1
         print("PASS round", index + 1, flush=True)
     with bpy.context.temp_override(area=area, region=reg):
-        assert bpy.ops.comfy_studio.action(action="embed") == {"FINISHED"}
+        assert bpy.ops.comfy_studio.action(action=action) == {"FINISHED"}
     for _ in range(100):
         yield 0.1
         if graph.active and studio.runtime.edit.opened:

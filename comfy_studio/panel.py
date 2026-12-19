@@ -162,7 +162,8 @@ def run(panel, context, s, rt):
     if rt.template != "router":
         row = panel.row(align=True)
         row.scale_y = 1.2
-        button(row, "embed", "Open in Graph", "NODETREE")
+        button(row, "dock", "Dock Graph", "NODETREE")
+        button(row, "embed", "", "WINDOW")
         button(row, "edit", "", "URL")
 
         if rt.canvas:
@@ -242,6 +243,24 @@ class STUDIO_PT_main(bpy.types.Panel):
         if graph.active:
             panel.label(text="ComfyUI Graph", icon="NODETREE")
             lines(panel, context, rt.title)
+            if graph.active.docked:
+                if not graph.active.visible or not any(
+                    graph.owner(a) for a in context.screen.areas
+                ):
+                    lines(
+                        panel,
+                        context,
+                        "Use Show Graph in the ComfyUI editor, or select ComfyUI in an area and click Move Here.",
+                    )
+                else:
+                    lines(
+                        panel,
+                        context,
+                        "Drag the area border to resize. Send changes here before running.",
+                    )
+                button(panel, "control", "Send to Blender", "IMPORT", "send")
+                button(panel, "cancel", "Discard Graph Edits", "CANCEL")
+                return
             button(
                 panel,
                 "control",
