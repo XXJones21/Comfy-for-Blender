@@ -48,6 +48,10 @@ def post(base, op, **payload):
             trust_env=False,
             timeout=5,
         ) as response:
+            if response.status_code == 409 and op == "open":
+                raise ValueError(
+                    "The previous browser tab is unavailable. Click Open in Browser again to create a new tab."
+                )
             if response.status_code == 410:
                 raise ValueError(
                     "The edit link expired. Open the workflow in ComfyUI again."
@@ -204,6 +208,7 @@ class Edit:
     keys: dict = field(repr=False)
     bound: BoundWorkflow = field(repr=False)
     title: str
+    reused: bool = False
     next_poll: float = 0
     opened: bool = False
     started: float = field(default_factory=time.monotonic)
@@ -222,11 +227,20 @@ class Edit:
             pass
 
 
-def begin(bound, title, canvas):
+def begin(bound, title, canvas, *, embedded=False, previous=None):
     data = snapshot(bound, title, canvas)
+    if embedded:
+        data["embedded"] = True
     base = frontend()
-    if post(base, "hello").get("protocol") != 1:
+    hello = post(base, "hello")
+    if hello.get("protocol") != 1:
         raise ValueError(MISSING)
-    result = post(base, "open", data=data)
+    if embedded and not hello.get("reuse"):
+        raise ValueError(
+            "Restart ComfyUI with the 0.4 bridge installed before opening Graph."
+        )
+    token = previous[1] if previous and previous[0] == base else None
+    data["follow"] = bool(hello.get("reuse") and not embedded)
+    result = post(base, "open", data=data, token=token)
     keys = {k: result[k] for k in ("key", "owner")}
-    return Edit(base, keys, bound, title)
+    return Edit(base, keys, bound, title, reused=result.get("reused", False))

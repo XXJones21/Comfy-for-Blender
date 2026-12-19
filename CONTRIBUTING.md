@@ -1,6 +1,6 @@
 # Contributing to Comfy for Blender
 
-The first goal is a working install from a clean checkout. You need Blender 5.3 on Apple Silicon and Python 3.9 or newer for the build script. Blender supplies its own Python 3.13 for the extension. You can build and test offline.
+The first goal is a working install from a clean checkout. You need Blender 5.3 on Apple Silicon and Python 3.9 or newer for the build script. Blender supplies its own Python 3.13 for the extension. Install Xcode or its command-line tools for the macOS SDK and clang. The build compiles [GraphView.m](native/GraphView.m) for arm64 into the staged add-on. End users installing the ZIP need no compiler. You can build and test offline.
 
 ## Build and check
 
@@ -27,10 +27,27 @@ npm install --prefix "$testdir" playwright
 BLENDER_USER_RESOURCES="$testdir/profile" NODE_PATH="$testdir/node_modules" \
   "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}" \
   -b --factory-startup --python-exit-code 1 -P tests/roundtrip.py \
-  -- dist/comfy_studio-0.3.0.zip
+  -- dist/comfy_studio-0.4.0.zip
 ```
 
 [roundtrip.py](tests/roundtrip.py) redirects the browser launcher to an isolated Chromium session. It uses the Blender operators, ComfyUI frontend and local server. It checks disconnect, a muted Save Image node, two transfers, form edits, saved layout, named output and unchanged queue and history. Append `--starters` after the ZIP to check all 11 starters. This requires the partner node definitions enabled in ComfyUI. It sends no jobs. Append `--run` to add one local SD 1.5 generation and check the resulting material and provenance. Do this only with the checkpoint installed. Avoid unrelated submissions during the test.
+
+## Verify Graph in Blender
+
+Use an idle, trusted local server with the companion installed. Adjust the port below. The GUI test opens a disposable Blender window and exits it when complete. Keep it in front for the native click test. It compiles a test-only WebKit probe outside the ZIP. No inference, account, or browser download is required for the Blender test.
+
+```sh
+BLENDER_USER_RESOURCES="$(mktemp -d)" \
+  "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}" \
+  --factory-startup --python-exit-code 1 -P tests/embedded.py \
+  -- dist/comfy_studio-0.4.0.zip http://127.0.0.1:8188
+```
+
+Check the console for `PASS embedded session`. The test checks three sends, unchanged WebKit page and workflow list, Blender edits, scene visibility, keyboard input, resizing, discard and queue state. If the test window loses focus, the first send can use a logged DOM click. Later sends exercise the Blender control. Set `BRIDGE_SHOTS` to an existing folder to capture only the test window. For browser reconnect and conflicting edits use the Playwright installation from the preceding section.
+
+```sh
+NODE_PATH="$testdir/node_modules" node tests/reconnect.cjs http://127.0.0.1:8188
+```
 
 ## Where to make changes
 
@@ -40,6 +57,7 @@ BLENDER_USER_RESOURCES="$testdir/profile" NODE_PATH="$testdir/node_modules" \
 | Workflow and model recipes | [recipes.py](comfy_studio/recipes.py), [workflow bundles](comfy_studio/workflows), [offline tests](tests/offline.py) |
 | SDK, service selection, costs and downloads | [engine.py](comfy_studio/engine.py), [offline tests](tests/offline.py) |
 | Material nodes, packed data, audio and GLB import | [assets.py](comfy_studio/assets.py), [Blender integration tests](tests/blender.py) |
+| Embedded Graph | [View and region tracking](comfy_studio/graph.py), [AppKit and WebKit host](native/GraphView.m), [GUI test](tests/embedded.py) |
 | Browser workflow handoff | [Blender client](comfy_studio/link.py), [local exchange](comfy_blender_bridge/exchange.py), [frontend extension](comfy_blender_bridge/web/bridge.js), [guide](docs/frontend.md) |
 
 Keep Blender API calls on the main thread. Use HostBridge for network calls. Imported graphs must never select local files to upload or decide where credentials go. Preserve the explicit approval step before paid jobs. The internal extension and operator ID `comfy_studio` preserves existing installations and user storage. Display the name **Comfy for Blender**.

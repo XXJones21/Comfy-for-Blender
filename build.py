@@ -72,6 +72,28 @@ def main():
                 check=True,
             )
 
+        subprocess.run(
+            [
+                "xcrun",
+                "clang",
+                "-dynamiclib",
+                "-arch",
+                "arm64",
+                "-mmacosx-version-min=13.0",
+                "-O2",
+                "-Wall",
+                "-Werror",
+                "-fobjc-arc",
+                "-framework",
+                "AppKit",
+                "-framework",
+                "WebKit",
+                ROOT / "native/GraphView.m",
+                "-o",
+                staging / "GraphView.dylib",
+            ],
+            check=True,
+        )
         blender("--command", "extension", "build", "--output-dir", tmp)
         (archive,) = tmp.glob("*.zip")
         blender("--command", "extension", "validate", archive)

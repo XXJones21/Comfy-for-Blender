@@ -4,7 +4,7 @@ import json
 import textwrap
 
 import bpy
-from . import studio
+from . import graph, studio
 from .recipes import TEXT, IMAGE, STARTERS, MAPS, MODELS
 
 previews = None
@@ -160,7 +160,11 @@ def run(panel, context, s, rt):
     row.scale_y = 1.45
     button(row, "run", "Make Material" if tatami and s.maps else "Run", "PLAY")
     if rt.template != "router":
-        button(panel, "edit", "Open in ComfyUI", "NODETREE")
+        row = panel.row(align=True)
+        row.scale_y = 1.2
+        button(row, "embed", "Open in Graph", "NODETREE")
+        button(row, "edit", "", "URL")
+
         if rt.canvas:
             panel.operator(
                 "comfy_studio.export", text="Save Editable Workflow", icon="FILE_TICK"
@@ -234,6 +238,38 @@ class STUDIO_PT_main(bpy.types.Panel):
                 context,
                 "Restart Blender to load the new SDK. The pilot's older version is still in memory.",
             )
+            return
+        if graph.active:
+            panel.label(text="ComfyUI Graph", icon="NODETREE")
+            lines(panel, context, rt.title)
+            button(
+                panel,
+                "control",
+                "Show Scene" if graph.active.visible else "Show Graph",
+                "VIEW3D" if graph.active.visible else "NODETREE",
+                "toggle",
+            )
+            if not graph.active.visible:
+                lines(
+                    panel, context, "Your graph stays open while you inspect the scene."
+                )
+                return
+            panel.prop(s, "graph_width", slider=True)
+            tools = panel.row(align=True)
+            button(tools, "control", "Fit", "VIEWZOOM", "fit")
+            button(tools, "control", "", "REMOVE", "zoom_out")
+            button(tools, "control", "", "ADD", "zoom_in")
+            row = panel.row()
+            row.scale_y = 1.4
+            button(row, "control", "Send to Blender", "IMPORT", "send")
+            lines(
+                panel,
+                context,
+                "ComfyUI’s Run button submits directly. Send to Blender to review first.",
+            )
+            button(panel, "cancel", "Discard Graph Edits", "CANCEL")
+            if s.error:
+                lines(panel, context, s.status)
             return
         if s.status:
             notice = panel.box()

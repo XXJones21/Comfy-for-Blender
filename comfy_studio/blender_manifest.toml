@@ -1,6 +1,6 @@
 schema_version = "1.0.0"
 id = "comfy_studio"
-version = "0.3.0"
+version = "0.4.0"
 name = "Comfy for Blender"
 tagline = "Turn Comfy workflows into materials, images, audio and meshes"
 maintainer = "Comfy for Blender contributors"

@@ -12,6 +12,37 @@ MAX_BYTES = 8 * 1024 * 1024
 MAX_SESSIONS = 8
 TTL = 1800
 sessions = {}
+# Only a waiting browser can be reattached. No workflow is held here.
+waiting = {}
+
+
+async def wait_for_reopen(request, token):
+    if (
+        not request.headers.get("Origin")
+        or not isinstance(token, str)
+        or len(token) != 43
+    ):
+        raise web.HTTPForbidden()
+    if token in waiting or len(waiting) >= MAX_SESSIONS:
+        raise web.HTTPConflict()
+    future = asyncio.get_running_loop().create_future()
+    waiting[token] = (future, request.transport)
+    try:
+        return response(key=await asyncio.wait_for(future, 25))
+    except asyncio.TimeoutError:
+        return response(key=None)
+    finally:
+        waiting.pop(token, None)
+
+
+def reconnect(token, key):
+    if not isinstance(token, str) or token not in waiting:
+        return False
+    future, transport = waiting[token]
+    if future.done() or not transport or transport.is_closing():
+        return False
+    future.set_result(key)
+    return True
 
 
 def local_request(request):
@@ -49,7 +80,9 @@ async def exchange(request):
         raise web.HTTPBadRequest()
     op = data.get("op")
     if op == "hello":
-        return response(protocol=1)
+        return response(protocol=1, reuse=True)
+    if op == "wait":
+        return await wait_for_reopen(request, data.get("token"))
     now = time.monotonic()
     if op == "open":
         for key in list(sessions):
@@ -62,8 +95,14 @@ async def exchange(request):
             raise web.HTTPBadRequest()
         key = secrets.token_urlsafe(32)
         owner = secrets.token_urlsafe(32)
+        # A closed or disconnected browser must not silently create a duplicate.
+        token = data.get("token")
+        if token is not None and not reconnect(token, key):
+            raise web.HTTPConflict()
         sessions[key] = dict(owner=owner, payload=payload, result=None, seen=now)
         asyncio.get_running_loop().call_later(TTL, sessions.pop, key, None)
+        if token is not None:
+            return response(key=key, owner=owner, reused=True)
         return response(key=key, owner=owner)
     key = data.get("key")
     item = sessions.get(key) if isinstance(key, str) else None
@@ -85,6 +124,9 @@ async def exchange(request):
         ):
             raise web.HTTPBadRequest()
         item["result"] = result
+        if data.get("follow") and "error" not in result:
+            item["token"] = secrets.token_urlsafe(32)
+            return response(sent=True, token=item["token"])
         return response(sent=True)
     if data.get("owner") != item["owner"]:
         raise web.HTTPForbidden()
@@ -95,5 +137,7 @@ async def exchange(request):
         item["seen"] = now
         if item["result"] is not None:
             sessions.pop(key)
-        return response(opened=item["payload"] is None, data=item["result"])
+        return response(
+            opened=item["payload"] is None, data=item["result"], token=item.get("token")
+        )
     raise web.HTTPConflict()

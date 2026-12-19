@@ -1,61 +1,42 @@
-# Comfy for Blender workflow bridge
+# ComfyUI Graph in Blender
 
-Version 0.3.0 connects Blender 5.3 to the ComfyUI graph editor in your default browser. The two apps must be on the same machine. You can edit and return a graph without running it.
+Version 0.4.0 runs the local ComfyUI frontend inside Blender 5.3 on Apple Silicon. Use Graph to edit the workflow and Run to bring results into the scene.
 
-## One-time setup
+## Install or upgrade
 
-1. Install **comfy_studio-0.3.0.zip** in Blender via **Edit → Preferences → Get Extensions → Install from Disk**. Enable **Comfy for Blender**. Restart Blender after updating.
-2. Quit the local ComfyUI server. Extract **comfy_blender_bridge-0.3.0.zip** into the active installation’s `ComfyUI/custom_nodes/`. Check for `custom_nodes/comfy_blender_bridge/__init__.py`, `exchange.py` and `web/bridge.js` in that package. Avoid a second nested folder. No pip install is required.
-3. Start that installation in Comfy Desktop or run ComfyUI locally with custom nodes enabled. Use a trusted local server with the workflow's node types installed. The bridge adds no inference nodes.
+1. In Blender choose **Edit → Preferences → Get Extensions → Install from Disk**, select **comfy_studio-0.4.0.zip** and enable **Comfy for Blender**.
+2. In the active ComfyUI installation, extract **comfy_blender_bridge-0.4.0.zip** into **custom_nodes**. When upgrading, replace the files inside the existing **comfy_blender_bridge** folder. Check for `custom_nodes/comfy_blender_bridge/__init__.py`, `exchange.py` and `web/bridge.js` in that package. No pip step is needed.
+3. Restart Blender and the local ComfyUI server. Use Comfy Desktop or a trusted local installation with custom nodes enabled. Both packages must be current. If installed by the developer, only the restart is needed.
 
-## First round trip
+## Edit without creating copies
 
-1. In Blender, press **N** over the 3D View. Under **Comfy**, select **Desktop** and **Home → SD 1.5 • Quick Texture**. Enter a short prompt.
-2. On **Run**, click **Open in ComfyUI**. Look for a new **Blender** workflow tab in the browser. If the template gallery appears, press **Esc**. The **Open Local ComfyUI** shortcut on Home opens an ordinary session without a return link.
-3. Change the positive prompt, set KSampler steps to 8, and drag the prompt node up. Click **Send to Blender** at the bottom of the page. The normal ComfyUI **Run** button separately submits a job and bypasses Blender's checks.
-4. Switch back to Blender. Under **Run** check for **Edited in ComfyUI**, the new prompt and 8 steps. To try another edit, click **Open in ComfyUI** again. Check that the node stayed in its new position. Send back or disconnect.
-5. Use **Save Editable Workflow** before closing Blender or switching workflows. Restore that JSON with **Home → Open Workflow JSON**. A saved .blend keeps packed results but does not keep the live editor session.
-6. To generate locally, install `v1-5-pruned-emaonly-fp16.safetensors` in ComfyUI's checkpoints folder. Review the selected service and click **Run** in Blender. Select a UV-mapped mesh in Object Mode and use **Assets → Assign to Active Mesh** to preview the new material.
+1. In the 3D View press **N**, select **Comfy → Desktop → Home → SD 1.5 • Quick Texture** and enter a prompt. Or choose **Open Workflow JSON** for an API export, portable interface bundle or Blender editable workflow.
+2. Choose **Run → Open in Graph**. The frontend opens over the active 3D View. Close the first-use template chooser with **Esc** if it appears. Use **Graph width** to reveal the viewport. The overlay covers part of the viewport, so pan the model into view as needed. **Show Scene** hides the entire graph without ending the edit. **Show Graph** brings it back.
+3. Move a node, change the prompt and adjust the sampler steps. Use the sidebar's **Fit** and zoom buttons or the usual ComfyUI controls. Keep the original named input widgets and Save nodes active. New nodes can be part of the graph without creating additional Blender controls.
+4. Click **Send to Blender** in either the graph or the Blender sidebar. Verify the values on the Run tab. **Open in Graph** now returns to the same page and workflow. **Discard Graph Edits** abandons the active session and keeps the last values Blender accepted.
+5. Choose **Save Editable Workflow** to keep the graph, layout and input/output bindings after leaving this workflow. Restore the JSON with **Home → Open Workflow JSON**. **Save API Graph** exports only the executable prompt. A .blend can store packed results, but the live editor is temporary.
+6. To generate, check the selected service and click **Run** in Blender. Quick Texture uses `v1-5-pruned-emaonly-fp16.safetensors`. ComfyUI’s own Run button and queue shortcuts submit directly to ComfyUI and bypass the Blender confirmation flow. Opening and returning a graph do not submit a job.
 
-## What travels
+## What happens to tabs and files
 
-- **Open Workflow JSON** reads a ComfyUI API export with a Save node, a portable `comfy_interface` bundle or a Blender editable workflow. For a plain ComfyUI canvas file, first export API format from ComfyUI. An API-only graph gets a new layout on first open.
-- **Send to Blender** returns the executable prompt and editable canvas. The original input widgets and output roles remain bound to the same node IDs. You may change other nodes and links. New widgets do not automatically become Blender controls. Keep bound nodes active and their exposed inputs as widgets. Undo a conflicting change and resend.
-- **Save Editable Workflow** combines the current API prompt, interface and `blender_canvas` in a Blender JSON bundle. **Save API Graph** exports just the executable prompt. On reopen Blender updates bound widgets with current values. A random seed is resolved for the handoff.
-- **Text to Material** and **Image to Material** return as editable graphs. The chosen branches, source model and expanded prompt are already in the graph. Start again from Home to regenerate a different recipe.
-- The handoff sends graph data, including prompt text and file names. It does not send Blender credentials or upload media. Choose local files again after receiving. Review custom node fields and embedded data before sharing. Router models have no editable graph. The editor always uses local ComfyUI, even if another execution service is selected.
+- **Previous version** — 0.3.0 created a new temporary workflow with a random suffix on each open. ComfyUI could restore those drafts. The bridge did not call Save Workflow. Older drafts are left alone so you can inspect and save any useful edits yourself.
+- **Graph** — One in-memory WebKit view holds one linked workflow. ComfyUI may also show its initial Unsaved Workflow. Each accepted send hides the view. Reopening the same selection patches the bound widgets in place, preserving node positions and the tab. Selecting another workflow, opening another file, switching to the browser, discarding changes or disabling the extension releases the embedded view. Save anything you want to keep before switching. Other tabs you create in the embedded view are temporary too.
+- **Browser** — The globe icon next to Open in Graph uses the system browser. Leave the linked tab open after sending. The next request for that selection reconnects to it for up to 30 minutes. Switch to the existing tab if it is in the background. If the executable graph changed after the last send, or another tab is selected, the bridge refuses to overwrite the workflow. Save those edits yourself. If the old link is unavailable Blender warns before a fresh attempt can create another tab. A new selection, reloaded file or app restart starts a separate session.
+- **Storage** — The bridge transfers graph JSON without auto-saving ComfyUI workflow files. ComfyUI can still store its own settings and drafts. Explicit saves, exports and job outputs are separate. Choose Blender file inputs again on return. The handoff includes filenames and prompt text but does not upload source files or send Blender credentials. Check custom node fields before sharing.
 
-## If the link stops working
+## Current scope
 
-- **No button** — Start from **Open in ComfyUI** in Blender. Check that the companion is installed on the running server and that its frontend extension is enabled. Restart ComfyUI after installation and refresh the browser cache before opening a fresh link.
-- **Wrong tab** — Return to the linked Blender workflow in the same browser tab. Only that workflow can send back. Each link accepts one return. Refreshing the page loses the link.
-- **Cancelled, expired or closed** — Click **Disconnect Editor** in Blender to keep the original form. Closing a browser tab alone may leave Blender waiting. Save unsent changes in ComfyUI first. Open a new link from Blender.
-- **Missing nodes or models** — Install the required nodes on this server. For example, ComfyUI’s offline mode disables the GeminiNanoBanana3 partner node needed by Restyle Scene. Review loader selections and available weights before running. Sending a graph does not check model availability or execute it.
+| Capability | Blender 0.4.0 |
+| --- | --- |
+| Open selected workflow, edit and send back | Live local ComfyUI frontend with native sidebar actions and one linked workflow |
+| Keep the scene visible | Adjustable overlay aligned to the active 3D View. Blender does not register it as a new editor type. Other Blender menus and popovers can be obscured. Use Show Scene while working in those areas. |
+| Account and service selection | Blender retains its existing execution options. Graph connects locally, including when Cloud is selected for execution. Browser popups, embedded Cloud login and remote navigation are outside this prototype. Router has no editable graph. |
+| Workflow assets | Editable Blender JSON bundles keep the original interface and canvas. New named pins and automatic Unreal-style project assets are outside this version. |
+| Platform | Tested on Blender 5.3.1 for Apple Silicon, ComfyUI 0.49.3 and frontend 1.61.21. The ZIP includes a locally compiled macOS library. No Windows or Linux host is included. |
 
-## How it works
+## Connection and troubleshooting
 
-The SDK discovers the local frontend URL. Blender uses a worker for a short-lived exchange with the companion at `/api/comfy-blender/v1`. A random link key travels in the browser URL fragment and is removed by the [ComfyUI extension](https://docs.comfy.org/custom-nodes/js/javascript_overview). A separate key stays in Blender for polling and closing. The server accepts loopback requests and checks browser origins. The exchange holds up to eight sessions in memory, with an 8 MiB request limit, a 30-minute lifetime and a 90-second idle timeout between Blender polls. The frontend can separately retain tabs and workflows through its normal storage.
-
-The frontend waits for tab restoration, loads API JSON or the saved canvas, then uses `graphToPrompt` on send. Blender validates the returned graph against the original interface and updates the form on its main thread. Spend approval and execution go through the existing Blender controls. Only use workflows and frontend extensions you trust.
-
-## Future embedding
-
-Unreal's SComfyGraph.cpp constructs an SWebBrowser backed by IWebBrowserWindow. Blender's [Area API](https://docs.blender.org/api/current/bpy.types.Area.html) selects among existing editor types. On the tested 5.3.1 installation there is no browser in the Area type list and no HTML or web-view widget on UILayout. The file browser is a file picker. The SDK handles job execution and has no HTML renderer.
-
-Check a target Blender build in its Python console with these expressions.
-
-```python
-import bpy
-print(bpy.types.Area.bl_rna.properties["type"].enum_items.keys())
-print([name for name in dir(bpy.types.UILayout) if "web" in name or "html" in name])
-```
-
-## Window options
-
-| Option | User experience | Work and risks |
-| --- | --- | --- |
-| Default browser and handoff | Portable and easy to debug, with separate windows | Frontend extension, graph exchange and matching the right Blender session |
-| Mac companion | Launch a separate native [WKWebView](https://developer.apple.com/documentation/webkit/wkwebview) window alongside Blender | Helper lifetime, signing and packaging, file dialogs, navigation and frontend compatibility |
-| Interactive view inside a Blender area | A graph next to the model inside a split viewport | Host a browser in a separate process. Use [CEF off-screen rendering](https://github.com/chromiumembedded/cef/blob/master/include/cef_render_handler.h) to transfer frames to a GPU texture and a [Blender draw handler](https://docs.blender.org/api/current/bpy.types.Space.html) to display them. Route keyboard, pointer and focus events back to the browser. |
-
-A draw handler overlays an existing space. A new native editor type would require deeper integration with Blender. For a docked prototype, measure pan and zoom latency with a real Tatami graph on Retina at two scales. Test resize, shortcuts, clipboard, text composition, drag and drop, popups, multi-window focus, file reload and helper crashes. Budget separately for browser updates, per-platform binaries and signing.
+- If the companion is missing, update the correct installation and restart the server. The SDK discovers the local frontend. When testing multiple installations, make sure the intended one is running.
+- Use trusted workflows and servers only. The companion checks loopback addresses and browser origins. The transfer uses short-lived, separate owner and page keys. The page key is removed from the URL fragment at startup. A separate one-use token can reconnect a waiting system-browser tab. The exchange keeps up to eight transfers in memory with an 8 MiB request limit. An edit link lasts 30 minutes with a 90-second timeout between Blender polls. Send frequently during longer edits. Server restarts and expired sessions can lose unsent changes.
+- Required node types must be available locally. Offline mode disables partner nodes including GeminiNanoBanana3. The first import from API JSON generates a layout. A plain canvas export must first be exported in API format. The Text and Image to Material recipes return as expanded graphs. Select a starter again to rebuild a recipe.
+- The macOS host uses an AppKit WKWebView with nonpersistent website data over the viewport. Resize and workspace changes are tracked on Blender’s main thread. If a web process exits, reopen Graph or use the browser fallback. Restart Blender after a native library upgrade.

@@ -265,6 +265,11 @@ class Exchange(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(web.HTTPGone):
             await self.send("poll", **keys)
 
+    async def test_absent_browser_does_not_create_session(self):
+        with self.assertRaises(self.server.web.HTTPConflict):
+            await self.send("open", data=dict(prompt={}), token="unavailable")
+        self.assertFalse(self.server.sessions)
+
     async def test_idle_expiry(self):
         keys = await self.send("open", data=dict(prompt={}))
         self.server.sessions[keys["key"]]["seen"] -= 91

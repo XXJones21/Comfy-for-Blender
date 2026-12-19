@@ -19,7 +19,7 @@ from bpy.props import (
 )
 from comfy_sdk.integrations import BoundWorkflow, Session
 
-from . import assets, engine, link
+from . import assets, engine, graph, link
 from .recipes import IMAGE, MAPS, MODELS, STARTERS, TEXT, WORKFLOWS, recipe
 
 
@@ -98,6 +98,9 @@ class STUDIO_PG_state(bpy.types.PropertyGroup):
     )
     repeat: IntProperty(name="Repeat", default=1, min=1, max=16)
     fields: CollectionProperty(type=STUDIO_PG_field)
+    graph_width: IntProperty(
+        name="Graph width", subtype="PERCENTAGE", default=100, min=40, max=100
+    )
     advanced: BoolProperty(name="Model files")
     config: BoolProperty(name="Connection")
     status: StringProperty()
@@ -109,6 +112,7 @@ class STUDIO_PG_state(bpy.types.PropertyGroup):
 class Runtime:
     bridge = None
     edit = None
+    browser_link = None
     canvas = None
     bound = None
     template = ""
@@ -161,7 +165,10 @@ def set_field(item, value):
     setattr(item, item.prop, str(value) if item.prop in ("choice", "text") else value)
 
 
-def load(bound, template, title):
+def load(bound, template, title, *, returning=False):
+    if not returning:
+        runtime.browser_link = None
+        graph.close()
     s = state()
     s.fields.clear()
     runtime.bound = None
@@ -409,18 +416,23 @@ def open_browser(url):
 
 
 def disconnect():
+    graph.close()
     edit = runtime.edit
     runtime.edit = None
     if edit:
         runtime.bridge.submit(edit.close)
 
 
-def edit_workflow():
+def edit_workflow(view=None):
+    if not view:
+        graph.close()
     bound = prepare(editing=True)["bound"]
     title, canvas = runtime.title, runtime.canvas
+    previous = None if view else runtime.browser_link
+    runtime.browser_link = None
 
     def connect(report, stop):
-        edit = link.begin(bound, title, canvas)
+        edit = link.begin(bound, title, canvas, embedded=bool(view), previous=previous)
         if stop.is_set():
             edit.close()
             return None
@@ -435,7 +447,13 @@ def edit_workflow():
         runtime.edit = edit
         runtime.busy = True
         try:
-            open_browser(edit.url)
+            if view:
+                view.show(edit)
+            elif edit.reused:
+                status("Reconnected. Switch to the existing ComfyUI browser tab.")
+                return
+            else:
+                open_browser(edit.url)
         except Exception:
             disconnect()
             raise
@@ -461,7 +479,11 @@ def poll_edit():
         if result.get("data") is None:
             if result.get("opened") and not edit.opened:
                 edit.opened = True
-                status("Edit in ComfyUI, then click Send to Blender.")
+                status(
+                    "Continue in the existing browser tab and click Send to Blender."
+                    if edit.reused
+                    else "Edit in ComfyUI, then click Send to Blender."
+                )
             if not edit.opened and time.monotonic() - edit.started > 60:
                 failed(
                     ValueError(
@@ -474,7 +496,10 @@ def poll_edit():
         runtime.edit = None
         runtime.busy = False
         wf, canvas = link.receive(edit.bound, result["data"])
-        load(wf, "edited", edit.title)
+        load(wf, "edited", edit.title, returning=True)
+        graph.park()
+        if token := result.get("token"):
+            runtime.browser_link = (edit.base, token)
         runtime.canvas = canvas
         suffix = (
             " Choose local input files again."
@@ -489,8 +514,11 @@ def poll_edit():
 def pump():
     try:
         runtime.bridge.pump()
+        if graph.active:
+            graph.active.update()
         poll_edit()
     except Exception as exc:
+        disconnect()
         fail(exc)
     return 0.15
 
@@ -501,6 +529,7 @@ def reset(*args):
         runtime.stop.set()
     disconnect()
     runtime.canvas = None
+    runtime.browser_link = None
     runtime.generation += 1
     runtime.bound = runtime.pending = None
     runtime.busy = False
@@ -595,7 +624,8 @@ class STUDIO_OT_action(bpy.types.Operator):
     @classmethod
     def description(cls, context, properties):
         return {
-            "edit": "Edit the configured graph in local ComfyUI without queuing it",
+            "embed": "Open the local ComfyUI graph inside this 3D View",
+            "edit": "Open in Browser with the local ComfyUI bridge",
             "camera": "Render the active camera as PNG",
             "texture": "Use the active material's selected Image Texture",
             "run": "Check service and inputs. Paid runs require a separate confirmation.",
@@ -609,7 +639,7 @@ class STUDIO_OT_action(bpy.types.Operator):
         s, action, target = state(), self.action, self.target
         if (
             runtime.busy
-            and action != "cancel"
+            and action not in {"cancel", "control"}
             or runtime.pending
             and action not in {"approve", "discard"}
         ):
@@ -633,6 +663,11 @@ class STUDIO_OT_action(bpy.types.Operator):
                     if preset.name == target:
                         for key, val in preset.values.items():
                             set_field(s.fields[key], val)
+            elif action == "control":
+                if graph.active:
+                    graph.active.control(target)
+            elif action == "embed":
+                edit_workflow(graph.View(context))
             elif action == "edit":
                 edit_workflow()
             elif action == "run":

@@ -2,14 +2,14 @@ import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
 // A regular ComfyUI tab gets no controls and never fetches a Blender workflow.
-const key = new URLSearchParams(location.hash.slice(1)).get("comfy-blender");
+let key = new URLSearchParams(location.hash.slice(1)).get("comfy-blender");
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function exchange(op, data) {
+async function exchange(op, data, options = {}) {
   const res = await api.fetchApi("/comfy-blender/v1", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ op, key, data }),
+    body: JSON.stringify({ op, key, data, ...options }),
   });
   if (!res.ok)
     throw new Error(
@@ -39,13 +39,39 @@ async function ready() {
   );
 }
 
-async function openGraph(store, data) {
+function patchWidgets(data) {
+  // The saved canvas holds layout and widget order. Only patch Blender edits.
+  const root = app.rootGraph ?? app.graph;
+  for (const { id, input, value } of data.changes) {
+    const node = root.getNodeById(id);
+    const widget = node?.widgets?.find((w) => w.name === input);
+    if (!widget)
+      throw new Error("Cannot update " + id + "." + input + " on this canvas.");
+    if (widget.value === value) continue;
+    widget.value = value;
+    widget.callback?.(value);
+  }
+  root.setDirtyCanvas(true, true);
+}
+
+async function openGraph(store, data, resume) {
+  if (resume) {
+    if (!data.workflow || store.activeWorkflow !== resume)
+      throw new Error(
+        "The linked tab changed. Blender kept its copy. Save any pending edits before reopening.",
+      );
+    patchWidgets(data);
+    return resume;
+  }
   const previous = store.activeWorkflow;
   const name =
     "Blender – " +
-    data.title.replace(/[^a-z0-9 _-]/gi, " ").slice(0, 60) +
-    " " +
-    crypto.randomUUID().slice(0, 6) +
+    data.title
+      .replace(/[^a-z0-9 _.-]+/gi, " ")
+      .replace(/ +/g, " ")
+      .trim()
+      .slice(0, 60) +
+    (data.embedded ? "" : " " + crypto.randomUUID().slice(0, 6)) +
     ".json";
   if (data.workflow) {
     const target = store.createNewTemporary?.(name, data.workflow) ?? name;
@@ -54,20 +80,7 @@ async function openGraph(store, data) {
     });
     if (loaded === false)
       throw new Error("ComfyUI could not open the saved canvas.");
-    // The saved canvas holds layout and widget order. Only patch Blender edits.
-    const root = app.rootGraph ?? app.graph;
-    for (const { id, input, value } of data.changes) {
-      const node = root.getNodeById(id);
-      const widget = node?.widgets?.find((w) => w.name === input);
-      if (!widget)
-        throw new Error(
-          "Cannot update " + id + "." + input + " on this canvas.",
-        );
-      if (widget.value === value) continue;
-      widget.value = value;
-      widget.callback?.(value);
-    }
-    root.setDirtyCanvas(true, true);
+    patchWidgets(data);
   } else {
     if (!app.loadApiJson)
       throw new Error("Update ComfyUI to import API workflows.");
@@ -101,7 +114,50 @@ function toolbar() {
   return { host, message, send, close };
 }
 
-async function start() {
+// Keep one browser page available without polling Blender or saving any graphs.
+async function follow(token, target, sent, host, message) {
+  const until = Date.now() + 30 * 60 * 1000;
+  const controller = new AbortController();
+  host.querySelector("button:last-child").onclick = () => {
+    controller.abort();
+    host.remove();
+  };
+  try {
+    while (host.isConnected && Date.now() < until) {
+      const response = await api.fetchApi("/comfy-blender/v1", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "wait", token }),
+        signal: controller.signal,
+      });
+      if (!response.ok) break;
+      const next = (await response.json()).key;
+      if (!next) continue;
+      key = next;
+      const store = await ready();
+      if (
+        store.activeWorkflow !== target ||
+        !target.isTemporary ||
+        JSON.stringify((await app.graphToPrompt()).output) !== sent
+      ) {
+        const error =
+          "Browser workflow changed since the last send. Save your changes before reopening.";
+        message.textContent = error;
+        await exchange("read");
+        await exchange("send", { error });
+        return;
+      }
+      host.remove();
+      await start(target);
+      return;
+    }
+  } catch {
+    // The server or the browser tab closed.
+  }
+  message.textContent = "Link closed. Open again from Blender.";
+}
+
+async function start(resume = null) {
   const { host, message, send, close } = toolbar();
   let linked = true;
   close.onclick = () => {
@@ -114,7 +170,29 @@ async function start() {
     const { data } = await exchange("read");
     const store = await ready();
     if (!linked) return;
-    const target = await openGraph(store, data);
+    if (data.embedded && !resume) {
+      // Prompts, seeds and model IDs must stay exactly as typed.
+      document.body.setAttribute("autocorrect", "off");
+      document.body.setAttribute("autocapitalize", "off");
+      const style = document.createElement("style");
+      style.textContent =
+        ".whats-new-popup-container { display: none !important; }";
+      document.head.append(style);
+      // Keep text on the nodes legible in Blender's narrower graph area.
+      app.canvas.min_font_size_for_lod = 0;
+    }
+    const target = await openGraph(store, data, resume);
+    if (data.embedded) {
+      // The Blender sidebar labels the discard action explicitly.
+      close.hidden = true;
+      window.comfyBlenderControl = (command) => {
+        if (!linked) return;
+        if (command === 0) return send.click();
+        const action = [null, "FitView", "ZoomIn", "ZoomOut"][command];
+        if (action)
+          void app.extensionManager.command.execute("Comfy.Canvas." + action);
+      };
+    }
     message.textContent = data.title;
     send.hidden = false;
     send.onclick = async () => {
@@ -155,11 +233,29 @@ async function start() {
                 " before sending.",
             );
         }
-        await exchange("send", { workflow, prompt: output });
+        const { token } = await exchange(
+          "send",
+          { workflow, prompt: output },
+          { follow: data.follow },
+        );
         linked = false;
         send.hidden = true;
         message.textContent = "Sent to Blender. Review the workflow in Run.";
         close.title = "Dismiss";
+        if (token) {
+          close.title = "Disconnect browser";
+          void follow(token, target, JSON.stringify(output), host, message);
+        }
+        if (data.embedded) {
+          window.comfyBlenderResume = (ticket) => {
+            if (!/^[a-zA-Z0-9_-]{43}$/.test(ticket)) return false;
+            delete window.comfyBlenderResume;
+            host.remove();
+            key = ticket;
+            void start(target);
+            return true;
+          };
+        }
       } catch (err) {
         message.textContent = err.message;
         send.disabled = false;
