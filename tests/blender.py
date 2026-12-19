@@ -23,7 +23,12 @@ assert bpy.ops.extensions.package_install_files(
 from bl_ext.user_default.comfy_studio import studio, assets  # noqa: E402
 from bl_ext.user_default.comfy_studio.recipes import STARTERS, IMAGE, TEXT, MAPS, HERE  # noqa: E402
 
-from bl_ext.user_default.comfy_studio import panel  # noqa: E402
+from bl_ext.user_default.comfy_studio import panel, graph as browser  # noqa: E402
+
+# Resolve all native symbols and DLL dependencies in a clean Blender process.
+host = browser.load_native()
+assert host.cb_frame(0, 0, 0, 0, 0, 0) != 0
+host.cb_close()
 
 assert panel.STUDIO_PT_main.bl_label == "Comfy for Blender"
 assert studio.STUDIO_OT_action.bl_label == "Comfy for Blender"
@@ -90,7 +95,9 @@ with tempfile.TemporaryDirectory() as tmp:
         schemas = Path(argv[argv.index("--schemas") + 1])
         s.backend = "router"
         for f in ("gemini_nano_banana_pro_3.json", "flux_2_pro.json"):
-            model = BoundModel.from_schema(json.loads((schemas / f).read_text()))
+            model = BoundModel.from_schema(
+                json.loads((schemas / f).read_text(encoding="utf-8"))
+            )
             s.router = model.model
             studio.load(model, "router", model.model)
             s.fields["prompt"].text = "stone"
@@ -106,12 +113,10 @@ with tempfile.TemporaryDirectory() as tmp:
     s.seamless = False
     path = folder / "workflow.json"
     assert bpy.ops.comfy_studio.export(filepath=str(path)) == {"FINISHED"}, s.status
-    graph = json.loads(path.read_text())
+    exported = path.read_text(encoding="utf-8")
+    graph = json.loads(exported)
     assert "91" in graph and "66" in graph and "69" not in graph and "121" in graph
-    assert (
-        "SeamlessTiling" not in path.read_text()
-        and "156680208700286" in path.read_text()
-    )
+    assert "SeamlessTiling" not in exported and "156680208700286" in exported
     assert bpy.ops.comfy_studio.open(filepath=str(path)) == {"FINISHED"}, s.status
     act("open", IMAGE)
     assert bpy.ops.comfy_studio.action(action="run") == {"CANCELLED"}

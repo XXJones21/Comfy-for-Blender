@@ -4,3 +4,4 @@
 *.whl binary
 *.blend binary
 *.png binary
+*.cmd text eol=crlf

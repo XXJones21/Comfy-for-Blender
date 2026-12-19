@@ -7,7 +7,7 @@
 ## Try the example
 
 1. Open **Ocean Jasper.blend**. The texture, material, lighting and camera travel with the file. Press **F12** to render. The supplied PNG shows the expected result.
-2. In **Edit → Preferences → Get Extensions**, open the menu at the top right and choose **Install from Disk**. Select **comfy_studio-0.5.0.zip** and enable **Comfy for Blender**. It bundles 23 wheels for Blender's Python 3.13 on macOS arm64. No pip step is needed.
+2. In **Edit → Preferences → Get Extensions**, open the menu at the top right and choose **Install from Disk**. Select the [extension ZIP for your platform](../README.md#install) and enable **Comfy for Blender**. It bundles 23 wheels for Blender's Python 3.13 on the selected platform. No pip step is needed.
 3. **Restart Blender if the pilot was enabled.** Blender can keep the pilot's previous SDK in memory until restart. Both extensions can remain installed. Look for **Comfy for Blender** in the **Comfy** tab of the 3D View sidebar. Press **N** to toggle the sidebar.
 4. Under **Assets**, select **Comfy • Ocean Jasper** and choose **Restore Settings**. This loads the starter, prompt, negative prompt, 20 steps and seed 1652409. It sends no request.
 5. For a new run, start Comfy Desktop or a local ComfyUI with `v1-5-pruned-emaonly-fp16.safetensors` in its checkpoints folder. Select **Desktop** and click **Run**. For a fresh file, choose **Home → SD 1.5 • Quick Texture** first.
@@ -55,7 +55,7 @@ Choose **Home → Open Workflow JSON** for an API export, a portable `comfy_inte
 | Texture Generator | 33 source models, 49 model/resolution presets, seamless bypass and map pruning |
 | Starter library | Text and image to material, seamless, restyle, upscale, mesh, sound and music. Blender adds SD 1.5, camera restyle and background removal. |
 | Material instance | Editable Principled graph, repeat, roughness scale and bias, bump height and asset marking |
-| Embedded Graph editor and sign-in | Dockable ComfyUI editor using macOS WebKit, with an optional viewport overlay and browser fallback. Uses the local frontend. No integrated Cloud login. |
+| Embedded Graph editor and sign-in | Dockable ComfyUI editor using WebKit on macOS or WebView2 on Windows x64, with an optional viewport overlay and browser fallback. Uses the local frontend. No integrated Cloud login. |
 | Blueprint, Canvas, MCP and history | No equivalent automation bridge or persistent job queue in this example. One active run at a time. |
 
 ## Implementation and verification
@@ -69,6 +69,7 @@ The reference checkout was Comfy for Unreal `07e8007`. The pilot was `a40d9bc`. 
 - Blender 5.3.1 and ComfyUI 0.49.2 with frontend 1.61.21 exchanged all 11 starters via Chromium. Restyle Scene requires the GeminiNanoBanana3 node, which offline mode disables. Quick Texture made two transfers including an editable JSON export and reopen. Verified disconnect, a muted output, prompt and step edits, saved layout, unchanged queue and history, and one explicit local run with a packed base color.
 - The 0.4.0 GUI test ran three transfers on one embedded page with Blender 5.3.1, ComfyUI 0.49.3 and frontend 1.61.21. Verified native keyboard and mouse input, sidebar sends, layout, resize, visibility, discard and stable tab, file and job counts. A separate Chromium check verified browser reuse and protection of unsent browser edits.
 - In 0.5.0 the docked editor passed a simulated Blender divider drag, a round trip through the Shader Editor, three sends on one page and discard. The workflow file list, history and queue were unchanged.
+- In 0.6.0 both ZIPs passed Blender package validation. The Mac build passed the offline suite, the portable browser test and three live transfers with unchanged tab and workflow counts. The Windows x64 DLL, loader and native wheels passed architecture checks. [Windows runtime verification](windows.md#verify-the-windows-build) remains open.
 - Full Tatami model inference, other model-specific starters and paid Cloud, Deployment and Router calls were not run. No credits were spent. Before release, validate a full text and image Tatami pair, paid cancellation behavior and representative audio and mesh generation on the intended service.
 
 See the [resource notices](../comfy_studio/NOTICE.txt) for upstream credits.

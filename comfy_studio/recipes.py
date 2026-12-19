@@ -8,7 +8,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 WORKFLOWS = HERE / "workflows"
-MODELS = {m["id"]: m for m in json.loads((HERE / "models.json").read_text())["models"]}
+MODELS = {m["id"]: m for m in json.loads((HERE / "models.json").read_bytes())["models"]}
 TEXT, IMAGE = "image_tatami_t2mat", "image_tatami_i2mat"
 MAPS = {
     "basecolor": "Base Color",
@@ -48,7 +48,7 @@ def surface(text):
 def recipe(template, maps, seamless=True, model="h3", size="2k", prompt="", seed=-1):
     if template not in (TEXT, IMAGE) or not set(maps) <= MAPS.keys():
         raise ValueError("Invalid Tatami template or map.")
-    bundle = json.loads((WORKFLOWS / (template + ".json")).read_text())
+    bundle = json.loads((WORKFLOWS / (template + ".json")).read_bytes())
     ui, graph = bundle["comfy_interface"], bundle["prompt"]
     chosen = set(maps)
     if template == TEXT:

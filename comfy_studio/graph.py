@@ -1,4 +1,4 @@
-"""Track the live WebKit view in a ComfyUI editor or a 3D View overlay."""
+"""Track the embedded browser in a ComfyUI editor or a 3D View overlay."""
 
 import ctypes
 import sys
@@ -58,26 +58,48 @@ def update():
         view.update()
 
 
+def load_native():
+    windows = sys.platform == "win32"
+    path = Path(__file__).with_name("GraphView.dll" if windows else "GraphView.dylib")
+    try:
+        lib = ctypes.CDLL(str(path))
+    except OSError as exc:
+        raise ValueError(
+            "Could not load the embedded browser. Reinstall the extension for "
+            "your platform or use Open in Browser."
+        ) from exc
+    # An HWND is pointer-sized. AppKit uses a signed window number instead.
+    handle = ctypes.c_void_p if windows else ctypes.c_int
+    lib.cb_window.argtypes = []
+    lib.cb_window.restype = handle
+    lib.cb_control.argtypes = [ctypes.c_int]
+    lib.cb_control.restype = None
+    lib.cb_frame.argtypes = [ctypes.c_int] * 6
+    for fn in (lib.cb_open, lib.cb_resume):
+        fn.argtypes = [handle, ctypes.c_char_p]
+    for fn in (lib.cb_park, lib.cb_close):
+        fn.argtypes = []
+        fn.restype = None
+    return lib
+
+
 def native():
     global _library
     if _library is None:
-        path = Path(__file__).with_name("GraphView.dylib")
-        if bpy.app.background or sys.platform != "darwin" or not path.is_file():
-            raise ValueError(
-                "Graph requires the macOS Blender UI. Use Open in Browser."
-            )
-        lib = ctypes.CDLL(str(path))
-        lib.cb_window.argtypes = []
-        lib.cb_control.argtypes = [ctypes.c_int]
-        lib.cb_control.restype = None
-        lib.cb_frame.argtypes = [ctypes.c_int] * 6
-        for fn in (lib.cb_open, lib.cb_resume):
-            fn.argtypes = [ctypes.c_int, ctypes.c_char_p]
-        for fn in (lib.cb_park, lib.cb_close):
-            fn.argtypes = []
-            fn.restype = None
-        _library = lib
+        if bpy.app.background:
+            raise ValueError("Graph requires the Blender UI. Use Open in Browser.")
+        _library = load_native()
     return _library
+
+
+def check_result(code):
+    if code == 5 and sys.platform == "win32":
+        raise ValueError(
+            "WebView2 could not start. Install or update Microsoft Edge WebView2 "
+            "Runtime, restart Blender or use Open in Browser."
+        )
+    if code:
+        raise ValueError("Graph disconnected. Reopen it or use Open in Browser.")
 
 
 def close():
@@ -130,7 +152,7 @@ class View:
             if _parked and _parked.window == self.window
             else native().cb_window()
         )
-        if self.number <= 0:
+        if not self.number or self.number < 0:
             raise ValueError("Activate the Blender window and try again.")
 
     def show(self, edit):
@@ -151,7 +173,9 @@ class View:
         self.base = edit.base
         lib = native()
         if _parked:
-            lib.cb_park()
+            # The accepted graph is already read-only. Hide it for the transfer
+            # without parking it or changing document state a second time.
+            lib.cb_frame(0, 0, 0, 0, 0, 0)
         if (
             _parked
             and _parked.base == edit.base
@@ -161,8 +185,7 @@ class View:
             active, _parked = self, None
         else:
             close()
-            if lib.cb_open(self.number, edit.url.encode()):
-                raise ValueError("WebKit could not open. Try Open in Browser.")
+            check_result(lib.cb_open(self.number, edit.url.encode()))
             active = self
         self.update()
 
@@ -207,5 +230,4 @@ class View:
             rect = (0, 0, 0, 0)
         # Blender's area coordinates include backing pixels on Retina displays.
         size = (win.width, win.height)
-        if native().cb_frame(*rect, *size):
-            raise ValueError("Graph disconnected. Reopen it or use Open in Browser.")
+        check_result(native().cb_frame(*rect, *size))

@@ -4,7 +4,9 @@
 
 Turn a description or a photo into a material you can assign to a mesh in Blender. Dock **ComfyUI** beside the 3D View to edit the graph, or use the **Comfy** sidebar to generate textures, sound effects, music and 3D meshes.
 
-**Blender 5.3 · macOS · Apple Silicon · 0.5.0 alpha**
+**Blender 5.3 · macOS Apple Silicon · Windows x64 preview · 0.6.0 alpha**
+
+> **Testing on Windows?** The x64 build uses Microsoft Edge WebView2. It was cross-compiled on macOS and still needs a Windows runtime check. Follow the [Windows setup and verification guide](docs/windows.md). The screenshots show Blender on macOS.
 
 ![The Ocean Jasper material in Blender’s 3D View beside the docked ComfyUI workflow](docs/screenshots/blender-docked.png)
 
@@ -23,9 +25,14 @@ Blender’s **Comfy → Home** includes the same eight starters plus Quick Textu
 
 Choose a [backend](#choose-a-backend) to generate content. Editing graphs inside Blender requires local ComfyUI. You can run workflows from the Blender sidebar without installing the graph companion.
 
-1. From a clone, run `python3 build.py --test` with Blender 5.3 and Xcode Command Line Tools installed. The [build guide](CONTRIBUTING.md#build-and-check) covers prerequisites and custom Blender paths. If you have the two built ZIPs, skip this step.
-2. In Blender, open **Edit → Preferences → Get Extensions**, choose **Install from Disk** from the menu and select `dist/comfy_studio-0.5.0.zip`. Enable **Comfy for Blender**.
-3. For the graph editor, extract `dist/comfy_blender_bridge-0.5.0.zip` into the active ComfyUI installation’s `custom_nodes` folder. Check for `custom_nodes/comfy_blender_bridge/__init__.py`. Restart ComfyUI and Blender.
+| Platform | Extension in `dist/` | Embedded graph |
+| --- | --- | --- |
+| Windows x64 preview | `comfy_studio-0.6.0-windows-x64.zip` | [WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download) |
+| macOS Apple Silicon | `comfy_studio-0.6.0-macos-arm64.zip` | System WebKit |
+
+1. Choose the extension ZIP for your platform. If you have a source checkout, follow the [build guide](CONTRIBUTING.md#build-and-check) to create the ZIPs.
+2. In Blender, open **Edit → Preferences → Get Extensions**, choose **Install from Disk** from the menu and select your extension ZIP. Enable **Comfy for Blender**.
+3. For the graph editor, extract `dist/comfy_blender_bridge-0.6.0.zip` into the active ComfyUI installation’s `custom_nodes` folder. Check for `custom_nodes/comfy_blender_bridge/__init__.py`. Restart ComfyUI and Blender.
 4. Press **N** in the 3D View and select **Comfy → Home → SD 1.5 • Quick Texture**. Choose **Dock Graph** in Run. Drag the divider to resize the editors. To use an existing area, select **ComfyUI** in its [Editor Type menu](docs/screenshots/editor-type.png) under **General**.
 
 Change the prompt and click **Send to Blender**. This updates the form without queuing a job. **Edit Graph** reopens the same tab. Use **Save Editable Workflow** to keep the layout for a future session. [See the editor guide](docs/frontend.md).

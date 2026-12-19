@@ -1,12 +1,12 @@
 # ComfyUI Graph in Blender
 
-Version 0.5.0 runs the local ComfyUI frontend inside Blender 5.3 on Apple Silicon. Use Graph to edit the workflow and Run to bring results into the scene.
+Version 0.6.0 embeds the local ComfyUI frontend in Blender 5.3 on Apple Silicon and adds a [Windows x64 preview](windows.md). Use Graph to edit the workflow and Run to bring results into the scene.
 
 ## Install or upgrade
 
-1. In Blender choose **Edit → Preferences → Get Extensions → Install from Disk**, select **comfy_studio-0.5.0.zip** and enable **Comfy for Blender**.
-2. In the active ComfyUI installation, extract **comfy_blender_bridge-0.5.0.zip** into **custom_nodes**. When upgrading, replace the files inside the existing **comfy_blender_bridge** folder. Check for `custom_nodes/comfy_blender_bridge/__init__.py`, `exchange.py` and `web/bridge.js` in that package. No pip step is needed.
-3. Restart Blender and the local ComfyUI server. Use Comfy Desktop or a trusted local installation with custom nodes enabled. Both packages must be current. If installed by the developer, only the restart is needed.
+1. In Blender choose **Edit → Preferences → Get Extensions → Install from Disk**, select the [platform-specific ZIP](../README.md#install) and enable **Comfy for Blender**.
+2. In the active ComfyUI installation, extract **comfy_blender_bridge-0.6.0.zip** into **custom_nodes**. When upgrading, replace the files inside the existing **comfy_blender_bridge** folder. Check for `custom_nodes/comfy_blender_bridge/__init__.py`, `exchange.py` and `web/bridge.js` in that package. No pip step is needed.
+3. Restart Blender and the local ComfyUI server. Use Comfy Desktop or a trusted local installation with custom nodes enabled. The 0.5.0 and 0.6.0 companions have identical contents. If you already have the 0.5.0 companion, only update the Blender extension and restart Blender.
 
 ## Dock beside the 3D View
 
@@ -29,19 +29,19 @@ Version 0.5.0 runs the local ComfyUI frontend inside Blender 5.3 on Apple Silico
 ## What happens to tabs and files
 
 - **Previous version** — 0.3.0 created a new temporary workflow with a random suffix on each open. ComfyUI could restore those drafts. The bridge did not call Save Workflow. Older drafts are left alone so you can inspect and save any useful edits yourself.
-- **Graph** — One in-memory WebKit view holds one linked workflow. ComfyUI may also show its initial Unsaved Workflow. After sending, the dock shows the accepted graph for review. The overlay hides until reopened. Reopening the same selection patches the bound widgets in place, preserving node positions and the tab. Selecting another workflow, opening another file, switching to the browser, discarding changes or disabling the extension releases the embedded view. Save anything you want to keep before switching. Other tabs you create in the embedded view are temporary too.
+- **Graph** — One embedded page holds one linked workflow. ComfyUI may also show its initial Unsaved Workflow. After sending, the dock shows the accepted graph for review. The overlay hides until reopened. Reopening the same selection patches the bound widgets in place, preserving node positions and the tab. Selecting another workflow, opening another file, switching to the browser, discarding changes or disabling the extension releases the embedded view. Save anything you want to keep before switching. Other tabs you create in the embedded view are temporary too.
 - **Browser** — The globe icon beside Dock Graph uses the system browser. Leave the linked tab open after sending. The next request for that selection reconnects to it for up to 30 minutes. Switch to the existing tab if it is in the background. If the executable graph changed after the last send, or another tab is selected, the bridge refuses to overwrite the workflow. Save those edits yourself. If the old link is unavailable Blender warns before a fresh attempt can create another tab. A new selection, reloaded file or app restart starts a separate session.
 - **Storage** — The bridge transfers graph JSON without auto-saving ComfyUI workflow files. ComfyUI can still store its own settings and drafts. Explicit saves, exports and job outputs are separate. Choose Blender file inputs again on return. The handoff includes filenames and prompt text but does not upload source files or send Blender credentials. Check custom node fields before sharing.
 
 ## Current scope
 
-| Capability | Blender 0.5.0 |
+| Capability | Extension 0.6.0 |
 | --- | --- |
 | Open selected workflow, edit and send back | Live local ComfyUI frontend with native sidebar actions and one linked workflow |
-| Keep the scene visible | ComfyUI is a Node Editor subtype in Blender’s Editor Type menu. Blender owns the area and divider. A macOS WebKit subview tracks its content region. One embedded page is supported at a time. |
+| Keep the scene visible | ComfyUI is a Node Editor subtype in Blender’s Editor Type menu. Blender owns the area and divider. The native browser tracks the content region. One embedded page is supported at a time. |
 | Account and service selection | Blender retains its existing execution options. Graph connects locally, including when Cloud is selected for execution. Browser popups, embedded Cloud login and remote navigation are outside this prototype. Router has no editable graph. |
 | Workflow assets | Editable Blender JSON bundles keep the original interface and canvas. New named pins and automatic Unreal-style project assets are outside this version. |
-| Platform | Tested on Blender 5.3.1 for Apple Silicon, ComfyUI 0.49.3 and frontend 1.61.21. The ZIP includes a locally compiled macOS library. No Windows or Linux host is included. |
+| Platform | Tested on Blender 5.3.1 for Apple Silicon, ComfyUI 0.49.3 and frontend 1.61.21. The Windows x64 build passed cross-compilation and ZIP validation. Runtime checks on Windows are pending. There is no Linux build. |
 
 ## Connection and troubleshooting
 
@@ -49,4 +49,4 @@ Version 0.5.0 runs the local ComfyUI frontend inside Blender 5.3 on Apple Silico
 - Use trusted workflows and servers only. The companion checks loopback addresses and browser origins. The transfer uses short-lived, separate owner and page keys. The page key is removed from the URL fragment at startup. A separate one-use token can reconnect a waiting system-browser tab. The exchange keeps up to eight transfers in memory with an 8 MiB request limit. An edit link lasts 30 minutes with a 90-second timeout between Blender polls. Send frequently during longer edits. Server restarts and expired sessions can lose unsent changes.
 - On first launch, ComfyUI may show missing models for its default **Unsaved Workflow**. Select the **Blender** tab and check its own Issues list before downloading models. Collapse **Workflow Overview** with the upper-right panel button to give the graph more space.
 - Required node types must be available locally. Offline mode disables partner nodes including GeminiNanoBanana3. The first import from API JSON generates a layout. A plain canvas export must first be exported in API format. The Text and Image to Material recipes return as expanded graphs. Select a starter again to rebuild a recipe.
-- The macOS host uses an AppKit WKWebView with nonpersistent website data in the selected area. Resize and workspace changes are tracked on Blender’s main thread. If a web process exits, reopen Graph or use the browser fallback. Restart Blender after a native library upgrade.
+- The macOS host uses WKWebView with nonpersistent website data. The Windows host requests a WebView2 InPrivate controller. See [runtime setup and troubleshooting](windows.md). Resize and workspace changes are tracked on Blender’s main thread. If a web process exits, reopen Graph or use the browser fallback. Restart Blender after a native library upgrade.
