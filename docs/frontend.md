@@ -4,8 +4,8 @@ Version 0.6.0 embeds the local ComfyUI frontend in Blender 5.3 on Apple Silicon 
 
 ## Install or upgrade
 
-1. In Blender choose **Edit → Preferences → Get Extensions → Install from Disk**, select the [platform-specific ZIP](../README.md#install) and enable **Comfy for Blender**.
-2. In the active ComfyUI installation, extract **comfy_blender_bridge-0.6.0.zip** into **custom_nodes**. When upgrading, replace the files inside the existing **comfy_blender_bridge** folder. Check for `custom_nodes/comfy_blender_bridge/__init__.py`, `exchange.py` and `web/bridge.js` in that package. No pip step is needed.
+1. Extract the [download for your platform](../README.md#install) once. In Blender, choose **Edit → Preferences → Get Extensions → Install from Disk**, select the inner `comfy_studio-` ZIP and enable **Comfy for Blender**.
+2. Copy the included **comfy_blender_bridge** folder into **custom_nodes** in the active ComfyUI installation. If you built from source, extract `dist/comfy_blender_bridge-0.6.0.zip` there. When upgrading, replace the files inside the existing **comfy_blender_bridge** folder. Check for `custom_nodes/comfy_blender_bridge/__init__.py`, `exchange.py` and `web/bridge.js` in that package. No pip step is needed.
 3. Restart Blender and the local ComfyUI server. Use Comfy Desktop or a trusted local installation with custom nodes enabled. The 0.5.0 and 0.6.0 companions have identical contents. If you already have the 0.5.0 companion, only update the Blender extension and restart Blender.
 
 ## Dock beside the 3D View

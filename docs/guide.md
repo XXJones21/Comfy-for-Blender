@@ -7,7 +7,7 @@
 ## Try the example
 
 1. Open **Ocean Jasper.blend**. The texture, material, lighting and camera travel with the file. Press **F12** to render. The supplied PNG shows the expected result.
-2. In **Edit → Preferences → Get Extensions**, open the menu at the top right and choose **Install from Disk**. Select the [extension ZIP for your platform](../README.md#install) and enable **Comfy for Blender**. It bundles 23 wheels for Blender's Python 3.13 on the selected platform. No pip step is needed.
+2. In **Edit → Preferences → Get Extensions**, open the menu at the top right and choose **Install from Disk**. Select the inner `comfy_studio-` ZIP from the [extracted platform download](../README.md#install) and enable **Comfy for Blender**. It bundles 23 wheels for Blender's Python 3.13 on the selected platform. No pip step is needed.
 3. **Restart Blender if the pilot was enabled.** Blender can keep the pilot's previous SDK in memory until restart. Both extensions can remain installed. Look for **Comfy for Blender** in the **Comfy** tab of the 3D View sidebar. Press **N** to toggle the sidebar.
 4. Under **Assets**, select **Comfy • Ocean Jasper** and choose **Restore Settings**. This loads the starter, prompt, negative prompt, 20 steps and seed 1652409. It sends no request.
 5. For a new run, start Comfy Desktop or a local ComfyUI with `v1-5-pruned-emaonly-fp16.safetensors` in its checkpoints folder. Select **Desktop** and click **Run**. For a fresh file, choose **Home → SD 1.5 • Quick Texture** first.

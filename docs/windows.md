@@ -1,17 +1,17 @@
 # Windows x64 preview
 
-This build targets Blender 5.3 x64 on Windows 10 or 11 with Intel or AMD processors. The extension was cross-compiled and its ZIP validated on macOS. A Windows run of Blender and WebView2 is still required before release. Windows ARM64 and Linux builds are outside this preview.
+This build targets Blender 5.3 x64 on Windows 10 or 11 with Intel or AMD processors. The extension was cross-compiled and its ZIP validated on macOS. Testing Blender and WebView2 together on Windows is still pending. Windows ARM64 and Linux builds are outside this preview.
 
 ## Install
 
 1. Install Blender 5.3 x64. For the integrated graph, install or update the [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download). The ZIP includes the x64 loader. The runtime comes from Microsoft.
-2. In Blender, choose **Edit → Preferences → Get Extensions → Install from Disk**. Select **comfy_studio-0.6.0-windows-x64.zip** from the dist folder and enable **Comfy for Blender**. Keep the ZIP intact. Blender supplies Python and the package includes its libraries.
-3. To edit workflows, extract **comfy_blender_bridge-0.6.0.zip** into the running ComfyUI installation’s custom_nodes folder. In a portable installation, check for `ComfyUI_windows_portable\ComfyUI\custom_nodes\comfy_blender_bridge\__init__.py`. The companion is unchanged from 0.5.0. Restart ComfyUI after a fresh installation. Restart Blender after an upgrade.
+2. Extract the [Windows x64 download](https://github.com/XXJones21/Comfy-for-blender/releases/download/v0.6.0/Comfy-for-Blender-0.6.0-Windows-x64.zip) once. In Blender, choose **Edit → Preferences → Get Extensions → Install from Disk**. Select the inner **comfy_studio-0.6.0-windows-x64.zip** and enable **Comfy for Blender**. Keep the inner ZIP intact. Blender supplies Python and the package includes its libraries.
+3. To edit workflows, copy the included **comfy_blender_bridge** folder into the active ComfyUI installation’s `custom_nodes` folder. In a portable installation, check for `ComfyUI_windows_portable\ComfyUI\custom_nodes\comfy_blender_bridge\__init__.py`. The companion is unchanged from 0.5.0. Restart ComfyUI after a fresh installation. Restart Blender after an upgrade.
 4. In a 3D View, press **N**. Choose **Comfy → Home → SD 1.5 • Quick Texture → Dock Graph**. Drag the shared divider. To use a different area, choose **Editor Type → General → ComfyUI** there instead. See the [editor guide](frontend.md) for workflow storage and the browser fallback.
 
 ## Verify the Windows build
 
-The optional checks use the test kit or a source checkout with a built ZIP in dist. Extract the kit, open PowerShell in the folder with the tests and dist subfolders, and run the commands below. Leave Blender in front during the test. If Blender is elsewhere, set the BLENDER environment variable to its full executable path first.
+For the optional checks, use a source checkout. Place the inner **comfy_studio-0.6.0-windows-x64.zip** in a `dist` folder at the repository root or [build it yourself](../CONTRIBUTING.md#build-and-check). Open PowerShell in the repository root and run the commands below. Leave Blender in front during the test. If Blender is elsewhere, set the BLENDER environment variable to its full executable path first.
 
 ~~~powershell
 .\tests\verify_windows.cmd

@@ -1,54 +1,52 @@
-# Comfy for Blender
+<div align="center">
 
-> **Trying it without a server?** Open [Ocean Jasper.blend](examples/Ocean%20Jasper.blend) and press **F12**. The material and texture are packed into the scene. [See the reference render](examples/Ocean%20Jasper.png).
+<h1><img src="docs/icons/Comfy.png" width="56" height="56" alt=""><br>Comfy for Blender</h1>
 
-Turn a description or a photo into a material you can assign to a mesh in Blender. Dock **ComfyUI** beside the 3D View to edit the graph, or use the **Comfy** sidebar to generate textures, sound effects, music and 3D meshes.
+<p>
+  <strong>Turn a prompt or a photo into an editable PBR material with Comfy Tatami.</strong><br>
+  Dock ComfyUI beside the 3D View and run workflows for textures, meshes, music and sound effects inside Blender.
+</p>
 
-**Blender 5.3 · macOS Apple Silicon · Windows x64 preview · 0.6.0 alpha**
+<p>
+  <a href="https://github.com/XXJones21/Comfy-for-blender/releases/tag/v0.6.0"><img src="docs/icons/Release.svg" alt="Blender 5.3 · v0.6.0 preview"></a>
+  <a href="https://github.com/XXJones21/Comfy-for-blender/releases/download/v0.6.0/Comfy-for-Blender-0.6.0-Windows-x64.zip"><img src="docs/icons/Windows.svg" alt="Download for Windows x64"></a>
+  <a href="https://github.com/XXJones21/Comfy-for-blender/releases/download/v0.6.0/Comfy-for-Blender-0.6.0-macOS-Apple-Silicon.zip"><img src="docs/icons/Mac.svg" alt="Download for Mac with Apple Silicon"></a>
+</p>
 
-> **Testing on Windows?** The x64 build uses Microsoft Edge WebView2. It was cross-compiled on macOS and still needs a Windows runtime check. Follow the [Windows setup and verification guide](docs/windows.md). The screenshots show Blender on macOS.
+[Install](#install) · [Backends](#choose-a-backend) · [Comfy Tatami](#create-a-material-with-comfy-tatami) · [ComfyUI editor](#dock-comfyui-in-blender) · [Example scene](docs/guide.md#try-the-example) · [Blender guide](docs/guide.md)
 
-![The Ocean Jasper material in Blender’s 3D View beside the docked ComfyUI workflow](docs/screenshots/blender-docked.png)
+</div>
 
-To edit the workflow shown above, choose **Comfy → Home → Open Workflow JSON**, select [Ocean Jasper.blender.json](examples/Ocean%20Jasper.blender.json) and click **Dock Graph**. The graph uses SD 1.5 at 512 × 512. Local ComfyUI and the companion are required for editing.
-
-<details>
-<summary>Coming from Unreal? See the original Home screen and its eight shared starters.</summary>
-
-![Comfy Studio Home in Unreal Engine 5.9](docs/screenshots/studio-home-ue59.png)
-
-Blender’s **Comfy → Home** includes the same eight starters plus Quick Texture, Restyle Scene and Remove Background. [See the Blender sidebar](docs/sidebar.png).
-
-</details>
+![Comfy for Blender Home with Text to Material, Image to Material and nine other starter workflows beside Ocean Jasper](docs/sidebar.png)
 
 ## Install
 
-Choose a [backend](#choose-a-backend) to generate content. Editing graphs inside Blender requires local ComfyUI. You can run workflows from the Blender sidebar without installing the graph companion.
+1. Download the **Windows x64** or **Apple Silicon Mac** ZIP from the [0.6.0 preview](https://github.com/XXJones21/Comfy-for-blender/releases/tag/v0.6.0). Both target **Blender 5.3**. Extract the download once. Keep the inner ZIP that starts with `comfy_studio-` intact.
+2. In Blender, open **Edit → Preferences → Get Extensions**. Choose **Install from Disk** from the menu, select the inner ZIP and enable **Comfy for Blender**.
+3. To [edit graphs inside Blender](#dock-comfyui-in-blender), copy the included `comfy_blender_bridge` folder into your local ComfyUI installation’s `custom_nodes` folder. Restart ComfyUI and Blender.
+4. Press **N** in the 3D View and select **Comfy**.
 
-| Platform | Extension in `dist/` | Embedded graph |
-| --- | --- | --- |
-| Windows x64 preview | `comfy_studio-0.6.0-windows-x64.zip` | [WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download) |
-| macOS Apple Silicon | `comfy_studio-0.6.0-macos-arm64.zip` | System WebKit |
+Choose a [backend](#choose-a-backend) to generate content. To try the example offline, open [Ocean Jasper.blend](examples/Ocean%20Jasper.blend) and press **F12**. The material and texture are packed into the scene.
 
-1. Choose the extension ZIP for your platform. If you have a source checkout, follow the [build guide](CONTRIBUTING.md#build-and-check) to create the ZIPs.
-2. In Blender, open **Edit → Preferences → Get Extensions**, choose **Install from Disk** from the menu and select your extension ZIP. Enable **Comfy for Blender**.
-3. For the graph editor, extract `dist/comfy_blender_bridge-0.6.0.zip` into the active ComfyUI installation’s `custom_nodes` folder. Check for `custom_nodes/comfy_blender_bridge/__init__.py`. Restart ComfyUI and Blender.
-4. Press **N** in the 3D View and select **Comfy → Home → SD 1.5 • Quick Texture**. Choose **Dock Graph** in Run. Drag the divider to resize the editors. To use an existing area, select **ComfyUI** in its [Editor Type menu](docs/screenshots/editor-type.png) under **General**.
-
-Change the prompt and click **Send to Blender**. This updates the form without queuing a job. **Edit Graph** reopens the same tab. Use **Save Editable Workflow** to keep the layout for a future session. [See the editor guide](docs/frontend.md).
+**Preview status** — The [Windows build](docs/windows.md) uses WebView2 and still needs testing on Windows. The Mac build was tested on Apple Silicon and is not notarized. See the [build guide](CONTRIBUTING.md#build-and-check) to compile from source.
 
 ## Choose a backend
 
-- **Comfy Cloud** uses credits and lets you skip local model downloads. Enable **Allow Online Access** in Blender’s System preferences, select **Comfy Cloud** and enter a Comfy API key under the gear icon.
-- **ComfyUI on your computer** — Start Comfy Desktop or local ComfyUI and select **Desktop**. Local models need no key. Partner nodes require a key and credit confirmation.
-- **Serverless ComfyUI** — Select **Deployment** and enter the HTTPS endpoint and its dedicated API key.
-- **Comfy Router** — Select a single image model and click **Load Model Inputs**. For Tatami, choose a workflow backend above.
+| Service | Connect in Comfy for Blender |
+| --- | --- |
+| **Comfy Router** | Select **Comfy Router**, enter a Comfy API key under the gear icon, choose an image model and click **Load Model Inputs**. For Tatami, choose one of the workflow services below. |
+| **Comfy Cloud** | Enable **Allow Online Access** in Blender’s System preferences. Select **Comfy Cloud** and enter a Comfy API key under the gear icon. |
+| **Local ComfyUI** | Start Comfy Desktop or local ComfyUI and select **Desktop**. Local models need no key. Partner nodes require a Comfy key. |
+| **Serverless ComfyUI** | Select **Deployment** and enter the HTTPS endpoint and its dedicated API key. |
+
+**Before a paid run**, check the selected service and [how credits work](docs/guide.md#services-and-costs). Blender asks you to confirm with **Spend & Run**. The embedded ComfyUI **Run** button submits directly to ComfyUI and bypasses Blender’s confirmation.
 
 ## Create a material with Comfy Tatami
 
-**Running locally?** Install the [Comfy Tatami weights](https://huggingface.co/Comfy-Org/Comfy-Tatami/tree/main). For Text to Material, also install [the files for your source model](comfy_studio/models.json).
+Blender connects Tatami’s five maps to an editable Principled BSDF material. On **Home**, choose a starting point.
 
-On **Home** choose **Text to Material**. Select **MiniMax H3 Image** at **2K** and paste this prompt.
+- **Text to Material** creates a source texture from a prompt. Try the cobblestones below.
+- **Image to Material** starts with a file. You can also select an Image Texture node and click **Texture**, or click **Camera** to use a fresh render.
 
 ```text
 Seamless tileable texture, flat top-down orthographic view of an old cobblestone street,
@@ -59,25 +57,47 @@ chipped edges and fine mineral flecks, even soft lighting,
 no vignette, no perspective, photorealistic, highly detailed.
 ```
 
-**Already have a texture?** Switch to **Image** in the same form. Choose a file, select an Image Texture node and click **Texture**, or use **Camera** to capture a render.
+For the text example, start with **MiniMax H3 Image** at **2K**. Leave **Seamless** and all five maps on.
 
-Leave **Seamless** and all five maps on. Set **Repeat** to `2`, check the selected service and click **Make Material**. Paid submissions from Blender require **Spend & Run**.
+<details>
+<summary><strong>Running locally? Get the Tatami models</strong></summary>
 
-Select a UV-mapped mesh in Object Mode. In **Assets**, choose the generated material and click **Assign to Active Mesh**. This replaces the active material slot or creates the first slot. Inspect the seams in Material Preview and save the .blend to keep the packed images.
+Download the [Comfy Tatami files from Hugging Face](https://huggingface.co/Comfy-Org/Comfy-Tatami/tree/main). For Text to Material, also install [the files for your source model](comfy_studio/models.json). Comfy Cloud users can skip these downloads.
 
-![The original Unreal Texture Generator showing a 4K cobblestone material tiled twice on a cylinder](docs/screenshots/texture-generator-4k.png)
+</details>
 
-*Reference from Comfy for Unreal. This 4K result was generated on Comfy Cloud. Blender builds an editable Principled BSDF material from the same map roles.*
+### Preview and apply
 
-**Stones look too glossy?** In Blender’s Shader Editor, find **Roughness scale + bias** and try `0.1` on the Add input. [See how the five maps connect](docs/guide.md#generate-a-material).
+1. Set **Repeat** to **2**, check the backend and click **Make Material**. Review any credit prompt.
+2. Select a UV-mapped mesh in Object Mode. In **Assets**, choose the generated material and click **Assign to Active Mesh**. This replaces the active material slot or creates the first slot.
+3. Inspect the seams in Material Preview. Adjust **Repeat** in **Assets** and save the `.blend` to keep the packed maps.
+
+![Comfy for Unreal’s Texture Generator showing the five Tatami maps and source texture below cobblestones tiled twice on a cylinder](docs/screenshots/texture-generator-4k.png)
+
+*Reference from Comfy for Unreal. This 4K Comfy Cloud result shows base color, normal, height, roughness, ambient occlusion and the original texture.*
+
+<details>
+<summary><strong>Stones too glossy? Adjust the material in Blender</strong></summary>
+
+In the Shader Editor, find **Roughness scale + bias** and try `0.1` on the Add input for a more matte finish. You can [adjust the maps](docs/guide.md#generate-a-material) without generating them again.
+
+</details>
+
+## Dock ComfyUI in Blender
+
+With local ComfyUI and the bridge running, choose **Home → Open Workflow JSON** and load [Ocean Jasper.blender.json](examples/Ocean%20Jasper.blender.json). Click **Dock Graph** in **Run**. Drag the divider to resize the editor, or choose **ComfyUI** in an existing area’s [Editor Type menu](docs/screenshots/editor-type.png).
+
+![The Ocean Jasper material in Blender’s 3D View beside its docked ComfyUI workflow](docs/screenshots/blender-docked.png)
+
+Change the prompt or move a node, then click **Send to Blender**. Blender updates the form without queuing a job. **Edit Graph** reuses the linked tab. The `.blend` keeps the editor area. Use **Save Editable Workflow** to keep the graph and node positions between sessions.
+
+[Editor setup](docs/frontend.md#dock-beside-the-3d-view) · [How tab reuse works](docs/frontend.md#what-happens-to-tabs-and-files) · [Quick Texture example](examples/Quick%20Texture.blender.json)
 
 ## Explore more
 
-- [Blender guide](docs/guide.md) and [editor troubleshooting](docs/frontend.md#connection-and-troubleshooting)
-- [Bring your own ComfyUI workflow](docs/frontend.md#edit-without-creating-copies) · [Editable Quick Texture example](examples/Quick%20Texture.blender.json)
-- [Tatami material setup](docs/guide.md#generate-a-material) · [Text to Material JSON](comfy_studio/workflows/image_tatami_t2mat.json) · [Image to Material JSON](comfy_studio/workflows/image_tatami_i2mat.json)
-- [API keys, deployments and credit controls](docs/guide.md#services-and-costs)
-- [Build and test the extension](CONTRIBUTING.md) · [Implementation and verification](docs/guide.md#implementation-and-verification)
-- [Comfy for Unreal](https://github.com/XXJones21/Comfy-for-Unreal-Engine) supplied the shared starter workflows, Tatami previews, cobblestone prompt and both Unreal screenshots.
+- **Workflows** · [Bring your own graph](docs/frontend.md#edit-without-creating-copies) · [Starter workflows](comfy_studio/workflows) · [Workflow formats](docs/guide.md#workflow-exchange-and-scope)
+- **Tatami** · [How the maps connect](docs/guide.md#generate-a-material) · [Text to Material JSON](comfy_studio/workflows/image_tatami_t2mat.json) · [Image to Material JSON](comfy_studio/workflows/image_tatami_i2mat.json)
+- **Results** · [Restore the Ocean Jasper settings](docs/guide.md#try-the-example) · [Reference render](examples/Ocean%20Jasper.png)
+- **Help** · [API keys and costs](docs/guide.md#services-and-costs) · [Troubleshooting](docs/frontend.md#connection-and-troubleshooting) · [Build and test](CONTRIBUTING.md) · [License and acknowledgements](comfy_studio/NOTICE.txt)
 
-[License and acknowledgements](comfy_studio/NOTICE.txt)
+[Comfy for Unreal](https://github.com/XXJones21/Comfy-for-Unreal-Engine) supplied the shared starter workflows, Tatami previews, cobblestone example and README artwork.

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="228" height="36" viewBox="0 0 228 36" role="img" aria-label="Blender 5.3, v0.6.0 preview">
+  <rect x=".5" y=".5" width="227" height="35" rx="8" fill="#f4ff58" stroke="#d9e341"/>
+  <path d="M114 9v18" stroke="#211c29" stroke-opacity=".3"/>
+  <g fill="#211c29" font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-weight="bold">
+    <text x="57" y="23" font-size="14">Blender 5.3</text>
+    <text x="171" y="23" font-size="13">v0.6.0 preview</text>
+  </g>
+</svg>
